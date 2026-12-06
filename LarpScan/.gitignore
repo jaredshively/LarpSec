@@ -1,6 +1,6 @@
-# Built program and build leftovers
-LarpScan.exe
+# Build leftovers (the prebuilt LarpScan.exe is kept on purpose)
 *.exe
+!LarpScan.exe
 *.manifest
 icon.ico
 

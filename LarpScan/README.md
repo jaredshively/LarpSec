@@ -58,10 +58,11 @@ The report is saved as `LarpScan_<PCNAME>_<date>_<time>.txt` and ends with a PAS
 | `LarpScan.cs` | The program: window, info panel, progress bar, simulated terminal, job launcher |
 | `LarpScan.ps1` | The job: every check and the report writer |
 | `Build-LarpScan.ps1` | Builds everything into one `LarpScan.exe` |
-| `logo.png` | Logo shown in the window; the accent color is sampled from it |
+| `LarpScan.exe` | Prebuilt program with the author's own artwork packed inside (see [Running](#running)) |
+| `logo.png` | Logo shown in the window; the accent color is sampled from it (see [specs](#adding-your-own-artwork)) |
 | `.gitignore` | Keeps built files, artwork GIFs and scan reports out of git |
 
-Not included: the animated GIFs (see below).
+Not included as source files: the animated GIFs (see below). The prebuilt `LarpScan.exe` already contains the author's own artwork, so the source here builds a version without it unless you add your own.
 
 ## Building
 
@@ -84,14 +85,22 @@ An optional `icon.ico` in the folder is used as the exe's icon.
 
 ## Adding your own artwork
 
-The animations are not part of this repository. To use your own, place them next to the code before building:
+The animations are not part of this repository. To use your own, place them next to the code before building. All three images are optional: anything missing is skipped and the window shows a plain title or the default look instead.
 
-| File | Where it appears |
-|---|---|
-| `loading.gif` | Right side of the window |
-| `Loading2.gif` | Wide banner under the logo and info panel (1158 x 294 px works well) |
+| File | Where it appears | Box in the window | Recommended size |
+|---|---|---|---|
+| `logo.png` | Top left, next to the info panel | 230 px wide, up to 235 px tall | Square PNG, 512 x 512 px or larger, transparent background |
+| `loading.gif` | Top right | 330 x 390 px | Animated GIF, portrait, about 660 x 780 px (2x for sharpness) |
+| `Loading2.gif` | Banner under the logo and info panel, centered | 579 x 147 px | Animated GIF, wide, 1158 x 294 px (2x for sharpness) |
+| `icon.ico` | The exe's file icon | Windows picks the size | `.ico` containing 16, 32, 48 and 256 px sizes |
 
-Both are optional. Anything missing is skipped and the window shows a plain title instead. The files are packed inside the exe at build time, so only the exe needs to be shared.
+Notes:
+
+- **Scaling:** images keep their aspect ratio and are shrunk to fit their box, so other sizes work but may leave empty space or look soft if they are small.
+- **Accent color:** the blue (or any color) of the progress bar, labels, button and terminal text is sampled from `logo.png`. A logo with a strong, saturated color gives the best result. If none is found, the program falls back to a default blue.
+- **File names:** use these exact names. They are matched by name at build time.
+- **File size:** large GIFs make a large exe, because they are packed inside it. A 12 MB GIF adds about 12 MB.
+- **Where they go:** put them in the same folder as `Build-LarpScan.ps1`. The `.gitignore` keeps GIFs out of git.
 
 ## Running
 
