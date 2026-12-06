@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to LarpScanMax are listed here, newest first.
+Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
+LarpScanMax is pre-1.0: it is still being tested and things may change.
+
+## [0.1.1] - 2026-12-06
+
+### Added
+- Version number shown in the window title and at the top of every report.
+- `icon.png` / `icon.ico` support: the picture shows top left in the window and the
+  same icon is used for the exe and the taskbar.
+
+### Fixed
+- Mode picker: the three scan choices no longer overlap, so no text is cut off.
+- The percent counter is visible again (the elapsed-time label was covering it).
+- Duplicate word in the scan description ("About about 20 to 30 minutes").
+- Network scan: handles a connection that has more than one IP address or gateway.
+
+## [0.1.0] - 2026-12-06
+
+### Added
+- First release: one window with a PC health + malware scan and a home network scan.
+- Mode picker: PC health, Home network or Both, plus Quick or Full for the PC scan.
+- Home network scan: device discovery, open ports and risky services, Wi-Fi security,
+  router checks (admin page, UPnP, DNS, DHCP) and a comparison with the previous scan.
+- One combined report saved to the Desktop, with the verdicts at the top.
+- White and pink theme, with a wide GIF box: `sleepy.gif` on the picker screen, random
+  scan GIFs every 20 seconds during the scan and `success.gif` when it finishes.
+- Progress bar, elapsed timer and simulated terminal along the bottom.
+- Single-file build with no installs needed (`Build-LarpScanMax.ps1`).

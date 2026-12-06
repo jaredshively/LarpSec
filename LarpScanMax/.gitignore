@@ -1,0 +1,10 @@
+# Build leftovers
+*.exe
+*.manifest
+
+# Artwork that is not part of the repo (add your own locally before building)
+*.gif
+
+# Scan reports contain details about the scanned PC and network - never commit them
+LarpScan_*.txt
+LarpScanMax_*.txt

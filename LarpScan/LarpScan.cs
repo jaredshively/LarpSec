@@ -17,6 +17,8 @@ namespace LarpScan
 {
     static class Program
     {
+        public const string Version = "0.1.0-beta";
+
         // Show an "Are you 18 or older?" Yes/No box first. Set to false to turn it off.
         static readonly bool RequireAgeConfirm = true;
 
@@ -372,7 +374,7 @@ namespace LarpScan
             }
             prompt = "root@kali:~# ";
 
-            Text = "LarpScan";
+            Text = "LarpScan v" + Program.Version;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;

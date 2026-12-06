@@ -6,6 +6,10 @@
 </p>
 
 <p align="center">
+  <b>Version 0.1.0-beta</b> &middot; <a href="CHANGELOG.md">Changelog</a> &middot; Successor: <a href="../LarpScanMax/">LarpScanMax</a>
+</p>
+
+<p align="center">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6">
   <img alt="Built with" src="https://img.shields.io/badge/built%20with-C%23%20%2B%20PowerShell-5391FE">
   <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen">
@@ -24,6 +28,7 @@
 - [Sharing the exe](#sharing-the-exe)
 - [Requirements](#requirements)
 - [Responsible use](#responsible-use)
+- [Versioning](#versioning)
 - [Notes and limitations](#notes-and-limitations)
 
 ## Overview
@@ -58,6 +63,7 @@ The report is saved as `LarpScan_<PCNAME>_<date>_<time>.txt` and ends with a PAS
 | `LarpScan.cs` | The program: window, info panel, progress bar, simulated terminal, job launcher |
 | `LarpScan.ps1` | The job: every check and the report writer |
 | `Build-LarpScan.ps1` | Builds everything into one `LarpScan.exe` |
+| `CHANGELOG.md` | History of every change, by version |
 | `LarpScan.exe` | Prebuilt program with the author's own artwork packed inside (see [Running](#running)) |
 | `logo.png` | Logo shown in the window; the accent color is sampled from it (see [specs](#adding-your-own-artwork)) |
 | `.gitignore` | Keeps built files, artwork GIFs and scan reports out of git |
@@ -138,6 +144,10 @@ Example:
 ## Responsible use
 
 Only run LarpScan on computers you own or have clear permission to check. The program is transparent about what it does: it reads system information, writes a report to the local Desktop, and a small comparison file to `C:\ProgramData\LarpScan\`. It does not upload files or send data anywhere.
+
+## Versioning
+
+LarpScan is in **beta** and follows [Semantic Versioning](https://semver.org/). The version is shown in the window title and in every report header, and each release is tagged in git as `larpscan-vX.Y.Z`. Every change is listed in the [changelog](CHANGELOG.md).
 
 ## Notes and limitations
 
