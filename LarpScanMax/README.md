@@ -147,9 +147,32 @@ Command-line options: `-FullScan` (preselect the full PC scan) and `-SkipDownloa
 
 Only run LarpScanMax on computers and networks you own or have clear permission to check. The network scan only works on private address ranges, only talks to devices on the local network, and never tries passwords or logs in anywhere. It does not upload anything. It saves a report to the local Desktop and small comparison files under `C:\ProgramData\LarpScan\` and `C:\ProgramData\LarpScanMax\`.
 
-## Versioning
+## Versioning and roadmap
 
-LarpScanMax follows [Semantic Versioning](https://semver.org/). The version is shown in the window title and at the top of every report, and each release is tagged in git as `larpscanmax-vX.Y.Z`. Every change is listed in the [changelog](CHANGELOG.md), and the plan for upcoming versions is in the [roadmap](ROADMAP.md).
+LarpScanMax is pre-1.0. The version is shown in the window title and at the top of every report, and each release is tagged in git as `larpscanmax-vX.Y.Z`. Every change is listed in the [changelog](CHANGELOG.md). The full plan is in the [roadmap](ROADMAP.md).
+
+### How to read the numbers
+
+A version looks like `0.2.1`: **major.minor.patch**.
+
+- **Minor (the middle number, 0.1 to 0.2):** a themed release that adds or changes features. Each minor version has one theme, listed below.
+- **Patch (the last number, 0.1.1 to 0.1.2):** a bug fix, wording fix or small tweak inside the current theme. No new theme.
+- **Major (the first number):** stays at 0 until the official 1.0 release. Until then, LarpScanMax is a pre-release and things may change between versions.
+- The original LarpScan is versioned separately and is labelled `0.1.0-beta`.
+- Versioning follows [Semantic Versioning](https://semver.org/).
+
+### Roadmap
+
+| Version | Theme | Status |
+|---------|-------|--------|
+| 0.1.x | Foundation: PC health + malware scan, home network scan, scan picker, Quick/Full option, combined report | Current (0.1.2) |
+| 0.2 | Big quality-of-life updates | Planned |
+| 0.3 | Major visual update | Planned |
+| 0.4 | More tools and more scans | Planned |
+| 0.5 | Optimization | Planned |
+| 0.6 | Custom requests | Planned |
+| 0.7 / 0.8 / 0.9 | Open slots for things found later that need changing | Planned |
+| 1.0 | Official release | Planned |
 
 ## Notes and limitations
 
