@@ -1,0 +1,11 @@
+# Built program and build leftovers
+LarpScan.exe
+*.exe
+*.manifest
+icon.ico
+
+# Artwork that is not part of the repo (add your own locally before building)
+*.gif
+
+# Scan reports contain details about the scanned PC - never commit them
+LarpScan_*.txt
