@@ -17,7 +17,7 @@ namespace LarpScanMax
 {
     static class Program
     {
-        public const string Version = "0.1.1";
+        public const string Version = "0.1.2";
 
         // Show an "Are you 18 or older?" Yes/No box first. Set to false to turn it off.
         static readonly bool RequireAgeConfirm = false;
@@ -177,6 +177,7 @@ namespace LarpScanMax
         string lastGif = "";
         DateTime nextGifAt;
         bool skipDl;
+        bool successShown;
         bool defaultFull;
         Panel pnlMode;
         Panel pnlType;
@@ -990,7 +991,7 @@ namespace LarpScanMax
                 return;
             }
 
-            if (DateTime.Now >= nextGifAt) { NextScanGif(); nextGifAt = DateTime.Now.AddSeconds(20); }
+            if (!successShown && DateTime.Now >= nextGifAt) { NextScanGif(); nextGifAt = DateTime.Now.AddSeconds(20); }
             Job cur = jobs[jobIndex];
             bool exited = false;
             try { exited = worker.HasExited; } catch { }
@@ -1055,6 +1056,7 @@ namespace LarpScanMax
             int val = (int)Math.Max(0, Math.Min(1000, shown * 10));
             bar.Value = val;
             lblPct.Text = Math.Max(1, (int)Math.Floor(shown)).ToString() + "%";
+            if (!successShown && !crashed && shown >= 95.0) { successShown = true; ShowGif("success.gif"); }
             lblElapsed.Text = "Elapsed    " + sw.Elapsed.ToString(@"hh\:mm\:ss");
 
             if (crashed)
@@ -1068,7 +1070,7 @@ namespace LarpScanMax
             else if (done && shown >= 99.9)
             {
                 lblPct.Text = "100%";
-                ShowGif("success.gif");
+                if (!successShown) { successShown = true; ShowGif("success.gif"); }
                 AppendTerm("ACCESS GRANTED", TermGreen);
                 AppendTerm("MAINFRAME SECURED. REPORT DROPPED ON YOUR DESKTOP.", TermGreen);
                 lblStatus.Text = "Done! The report is on your Desktop. Please send that file back. Closing in a few seconds.";

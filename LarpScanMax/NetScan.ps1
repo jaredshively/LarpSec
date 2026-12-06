@@ -29,7 +29,7 @@ param(
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 $script:Started = Get-Date
-$ScriptVersion = '0.1.1'
+$ScriptVersion = '0.1.2'
 
 if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
@@ -106,6 +106,151 @@ function Test-LocallyAdministeredMac {
     if (-not $Mac -or $Mac.Length -lt 2) { return $false }
     $c = $Mac.Substring(1, 1).ToUpper()
     return ($c -eq '2' -or $c -eq '6' -or $c -eq 'A' -or $c -eq 'E')
+}
+
+# ---------------------------------------------------------------- names and makers
+# A small list of makers we are sure about. Anything else is simply not labelled.
+$script:VendorTable = @{
+    '00:15:5D' = 'Hyper-V virtual machine'
+    '00:50:56' = 'VMware virtual machine'
+    '00:0C:29' = 'VMware virtual machine'
+    '08:00:27' = 'VirtualBox virtual machine'
+    'B8:27:EB' = 'Raspberry Pi'
+    'DC:A6:32' = 'Raspberry Pi'
+    'E4:5F:01' = 'Raspberry Pi'
+    '00:0E:58' = 'Sonos'
+    'FC:EC:DA' = 'Ubiquiti'
+    '24:A4:3C' = 'Ubiquiti'
+    '80:2A:A8' = 'Ubiquiti'
+    '78:8A:20' = 'Ubiquiti'
+    '3C:5A:B4' = 'Google'
+    'F4:F5:D8' = 'Google'
+    '00:09:BF' = 'Nintendo'
+    '00:17:AB' = 'Nintendo'
+}
+function Get-VendorName {
+    param([string]$Mac)
+    if (-not $Mac -or $Mac.Length -lt 8) { return '' }
+    $key = $Mac.Substring(0, 8).ToUpper()
+    if ($script:VendorTable.ContainsKey($key)) { return [string]$script:VendorTable[$key] }
+    return ''
+}
+
+# Asks a device for its Windows (NetBIOS) name. Works for Windows PCs, NAS boxes and some printers.
+function Get-NetBiosName {
+    param([string]$Ip, [int]$TimeoutMs = 800)
+    $udp = $null
+    try {
+        $q = New-Object System.Collections.Generic.List[byte]
+        $q.AddRange([byte[]](0x13, 0x37, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00))
+        $q.Add(0x20)
+        $q.AddRange([System.Text.Encoding]::ASCII.GetBytes('CKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'))
+        $q.Add(0x00)
+        $q.AddRange([byte[]](0x00, 0x21, 0x00, 0x01))
+        $udp = New-Object System.Net.Sockets.UdpClient
+        $udp.Client.ReceiveTimeout = $TimeoutMs
+        $udp.Connect($Ip, 137)
+        $bytes = $q.ToArray()
+        [void]$udp.Send($bytes, $bytes.Length)
+        $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+        $r = $udp.Receive([ref]$ep)
+        if ($r.Length -gt 57) {
+            $count = [int]$r[56]
+            $off = 57
+            for ($n = 0; $n -lt $count; $n++) {
+                if (($off + 18) -gt $r.Length) { break }
+                $nm = [System.Text.Encoding]::ASCII.GetString($r, $off, 15).Trim()
+                $type = [int]$r[$off + 15]
+                $flags = ([int]$r[$off + 16] * 256) + [int]$r[$off + 17]
+                if ($type -eq 0 -and (($flags -band 0x8000) -eq 0) -and $nm) { return $nm }
+                $off += 18
+            }
+        }
+    } catch { }
+    finally { if ($udp) { try { $udp.Close() } catch { } } }
+    return ''
+}
+
+# Reads a DNS name (with compression) out of a reply
+function Read-DnsLabels {
+    param([byte[]]$B, [int]$Pos)
+    $name = ''; $jumped = $false; $next = $Pos; $guard = 0
+    while ($guard -lt 60) {
+        $guard++
+        if ($Pos -ge $B.Length) { break }
+        $len = [int]$B[$Pos]
+        if ($len -eq 0) { if (-not $jumped) { $next = $Pos + 1 }; break }
+        if (($len -band 0xC0) -eq 0xC0) {
+            if (($Pos + 1) -ge $B.Length) { break }
+            if (-not $jumped) { $next = $Pos + 2 }
+            $Pos = (($len -band 0x3F) * 256) + [int]$B[$Pos + 1]
+            $jumped = $true
+            continue
+        }
+        if (($Pos + 1 + $len) -gt $B.Length) { break }
+        $name += [System.Text.Encoding]::ASCII.GetString($B, $Pos + 1, $len) + '.'
+        $Pos += 1 + $len
+        if (-not $jumped) { $next = $Pos }
+    }
+    return [pscustomobject]@{ Name = $name.TrimEnd('.'); Next = $next }
+}
+
+# Asks each device directly for its mDNS (Bonjour) name. Phones, Macs, TVs and speakers often answer.
+function Get-MdnsNames {
+    param([string[]]$Ips, [string]$LocalIp)
+    $found = @{}
+    $udp = $null
+    try {
+        $udp = New-Object System.Net.Sockets.UdpClient((New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Parse($LocalIp), 0)))
+        foreach ($ip in $Ips) {
+            try {
+                $o = $ip.Split('.')
+                $labels = @($o[3], $o[2], $o[1], $o[0], 'in-addr', 'arpa')
+                $q = New-Object System.Collections.Generic.List[byte]
+                $q.AddRange([byte[]](0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00))
+                foreach ($l in $labels) {
+                    $lb = [System.Text.Encoding]::ASCII.GetBytes($l)
+                    $q.Add([byte]$lb.Length)
+                    $q.AddRange($lb)
+                }
+                $q.Add(0x00)
+                $q.AddRange([byte[]](0x00, 0x0C, 0x00, 0x01))
+                $bytes = $q.ToArray()
+                [void]$udp.Send($bytes, $bytes.Length, $ip, 5353)
+            } catch { }
+        }
+        $end = (Get-Date).AddSeconds(2.5)
+        while ((Get-Date) -lt $end) {
+            if ($udp.Available -gt 0) {
+                $remote = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+                $b = $udp.Receive([ref]$remote)
+                try {
+                    if ($b.Length -gt 12) {
+                        $qd = ([int]$b[4] * 256) + [int]$b[5]
+                        $an = ([int]$b[6] * 256) + [int]$b[7]
+                        $pos = 12
+                        for ($k = 0; $k -lt $qd; $k++) { $r = Read-DnsLabels $b $pos; $pos = $r.Next + 4 }
+                        for ($k = 0; $k -lt $an; $k++) {
+                            $r = Read-DnsLabels $b $pos
+                            $pos = $r.Next
+                            if (($pos + 10) -gt $b.Length) { break }
+                            $type = ([int]$b[$pos] * 256) + [int]$b[$pos + 1]
+                            $rdlen = ([int]$b[$pos + 8] * 256) + [int]$b[$pos + 9]
+                            $rd = $pos + 10
+                            if ($type -eq 12) {
+                                $nmr = Read-DnsLabels $b $rd
+                                $hn = $nmr.Name -replace '\.local$', ''
+                                if ($hn) { $found[$remote.Address.ToString()] = $hn; break }
+                            }
+                            $pos = $rd + $rdlen
+                        }
+                    }
+                } catch { }
+            } else { Start-Sleep -Milliseconds 80 }
+        }
+    } catch { }
+    finally { if ($udp) { try { $udp.Close() } catch { } } }
+    return $found
 }
 
 # Ports to check and what they mean. Level = how worried to be if it is open.
@@ -308,7 +453,7 @@ if (-not $script:NoNetwork) {
         $seen[$ip] = $true
         [void]$devices.Add([pscustomobject]@{
             Ip = $ip; Mac = ($nb.LinkLayerAddress -replace '-', ':').ToUpper(); Name = ''
-            Ports = (New-Object System.Collections.ArrayList); Ping = [bool]$pingAlive.ContainsKey($ip); Notes = (New-Object System.Collections.ArrayList)
+            Vendor = ''; Ports = (New-Object System.Collections.ArrayList); Ping = [bool]$pingAlive.ContainsKey($ip); Notes = (New-Object System.Collections.ArrayList)
         })
     }
     # anything that answered a ping but is missing from ARP (should be rare)
@@ -316,7 +461,7 @@ if (-not $script:NoNetwork) {
         if (-not $seen.ContainsKey($ip)) {
             [void]$devices.Add([pscustomobject]@{
                 Ip = $ip; Mac = '?'; Name = ''
-                Ports = (New-Object System.Collections.ArrayList); Ping = $true; Notes = (New-Object System.Collections.ArrayList)
+                Vendor = ''; Ports = (New-Object System.Collections.ArrayList); Ping = $true; Notes = (New-Object System.Collections.ArrayList)
             })
         }
     }
@@ -339,6 +484,25 @@ if (-not $script:NoNetwork) {
         }
         if ($nm -and $nm -ne $d.Ip) { $d.Name = $nm.TrimEnd('.') }
     }
+
+    # second chance for devices the router could not name: ask them directly (mDNS, then NetBIOS)
+    $unnamed = @($devices | Where-Object { -not $_.Name })
+    if ($unnamed.Count -gt 0) {
+        Set-Progress 24 'Asking devices for their names'
+        try {
+            $m = Get-MdnsNames -Ips @($unnamed | ForEach-Object { $_.Ip }) -LocalIp $myIp
+            foreach ($d in $unnamed) { if ($m.ContainsKey($d.Ip)) { $d.Name = [string]$m[$d.Ip] } }
+        } catch { }
+        $stillUnnamed = @($devices | Where-Object { -not $_.Name })
+        $j = 0
+        foreach ($d in $stillUnnamed) {
+            $j++
+            if ($j -gt 40) { break }
+            $nb = Get-NetBiosName -Ip $d.Ip
+            if ($nb) { $d.Name = $nb }
+        }
+    }
+    foreach ($d in $devices) { $d.Vendor = Get-VendorName $d.Mac }
 }
 
 # =============================================================== STEP 4: PORT SCAN
@@ -458,7 +622,8 @@ if (-not $script:NoNetwork) {
     # DNS tests
     Set-Progress 72 'Checking DNS'
     $dnsNote = New-Object System.Collections.ArrayList
-    $knownDns = @('1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '149.112.112.112', '208.67.222.222', '208.67.220.220', '94.140.14.14', '94.140.15.15')
+    $knownDns = @('1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4', '9.9.9.9', '149.112.112.112', '208.67.222.222', '208.67.220.220', '94.140.14.14', '94.140.15.15', '4.2.2.1', '4.2.2.2', '4.2.2.3', '4.2.2.4', '185.228.168.9', '185.228.169.9')
+    $ispDns = @{ '75.75.75.75' = 'Xfinity (Comcast)'; '75.75.76.76' = 'Xfinity (Comcast)' }
     $nxHijack = $false; $dnsWorks = $false
     try {
         $r = Resolve-DnsName -Name 'example.com' -Type A -DnsOnly -ErrorAction Stop
@@ -485,6 +650,7 @@ if (-not $script:NoNetwork) {
     Add-Line ('{0,-16} {1,-18} {2,-26} {3}' -f $myIp, $myMac, '(this PC)', '-')
     foreach ($d in $devices) {
         $label = $d.Name
+        if (-not $label -and $d.Vendor) { $label = ('({0})' -f $d.Vendor) }
         if ($d.Ip -eq $gw) { if ($label) { $label = $label + ' [router]' } else { $label = '[router]' } }
         if ($label.Length -gt 26) { $label = $label.Substring(0, 25) + '~' }
         $portText = '-'
@@ -609,8 +775,13 @@ if (-not $script:NoNetwork) {
         foreach ($ds in $dnsServers) {
             if (-not (Test-PrivateIP $ds) -and ($knownDns -notcontains $ds)) { $oddDns += $ds }
         }
-        if ($oddDns.Count -gt 0) {
-            Add-Result 'WARN' 'DNS servers' ('{0} - not your router and not a well-known public DNS. Normal if it is your ISP; suspicious if you did not set it.' -f ($oddDns -join ', '))
+        $ispOnly = @($oddDns | Where-Object { $ispDns.ContainsKey($_) })
+        if ($ispOnly.Count -gt 0 -and $ispOnly.Count -eq $oddDns.Count) {
+            Add-Result 'PASS' 'DNS servers' ('{0} - your ISP ({1})' -f ($dnsServers -join ', '), $ispDns[$ispOnly[0]])
+        } elseif ($oddDns.Count -gt 0) {
+            $lvl = 'WARN'
+            if ($dnsWorks -and -not $nxHijack) { $lvl = 'INFO' }
+            Add-Result $lvl 'DNS servers' ('{0} - not your router and not a well-known public DNS. Usually this is your ISP. Only worth a look if you did not set it yourself.' -f ($oddDns -join ', '))
         } else {
             Add-Result 'PASS' 'DNS servers' ($dnsServers -join ', ')
         }

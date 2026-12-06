@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>Version 0.1.1</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a>
+  <b>Version 0.1.2</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
@@ -61,7 +61,7 @@ All modes produce one file: `LarpScanMax_<PCNAME>_<date>_<time>.txt`, with the v
 
 - **This PC's network:** adapter, address, gateway, DNS servers and network profile.
 - **Wi-Fi:** encryption type of the current network (open, WEP, TKIP, WPA2, WPA3) and saved networks that are open or use WEP.
-- **Devices:** finds every device with a ping sweep and the ARP table, with names where available, and flags devices using randomized MAC addresses.
+- **Devices:** finds every device with a ping sweep and the ARP table. Names come from the router, then from the devices themselves (Bonjour/mDNS and NetBIOS). A small built-in list labels virtual machines and a few well-known makers. Devices using randomized MAC addresses are flagged.
 - **Open ports and services:** checks about 25 common ports on each device and flags risky ones (Telnet, FTP, RDP, VNC, Android ADB, TR-069, MQTT, databases).
 - **Router:** whether the admin page uses HTTPS or plain HTTP, whether UPnP is on, DNS servers and a DNS-hijack test, the DHCP server, and duplicate MAC addresses (a sign of ARP spoofing).
 - **Changes:** compares with the previous scan of the same network and lists new devices, missing devices and new open ports.
@@ -104,7 +104,7 @@ The animations are not part of this repository. Place your own next to the code 
 |---|---|---|
 | `icon.png` | Always, top left (`logo.png` also works as a fallback name) | Up to 205 x 205 px |
 | `sleepy.gif` | On the screen where the scan type is chosen | 555 x 180 px (wide, 3:1) |
-| `success.gif` | When the scan finishes | Same box |
+| `success.gif` | From 95% until the scan finishes | Same box |
 | any other `.gif` | Cycled at random every 20 seconds while the scan runs (`surprised.gif` is also shown if the scan fails) | Same box |
 | `icon.ico` | The exe's file icon | Windows picks the size |
 
@@ -153,7 +153,7 @@ LarpScanMax follows [Semantic Versioning](https://semver.org/). The version is s
 
 - The progress bar is an estimate. Defender does not report real scan progress.
 - The network scan only lists devices that answer on the local network. Sleeping devices and guest or other networks can be missed. It does not test the router from the internet side.
-- Device vendors are not looked up. The report shows IP, MAC and name where available.
+- Device makers are only labelled for a short built-in list (virtual machines and a few well-known brands). Everything else shows IP, MAC and name where available.
 - A full PC scan is disk-heavy and slows older PCs.
 - Reports contain details about the scanned PC and network. Do not commit or publish them.
 - The code has been written and reviewed but not yet tested end to end on a real network. Expect small fixes after the first runs.

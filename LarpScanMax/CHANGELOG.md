@@ -4,6 +4,20 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.1.2] - 2026-12-06
+
+### Added
+- Device names: devices the router cannot name are now asked directly (Bonjour/mDNS,
+  then NetBIOS), so far more devices show a name in the report.
+- Maker labels for virtual machines and a few well-known brands, based on the MAC address.
+- The Xfinity (Comcast) DNS servers and a few more public DNS services are recognised.
+
+### Changed
+- The happy `success.gif` now shows from 95% until the scan finishes, and the random
+  scan GIFs stop cycling at that point.
+- A DNS server that is not your router and not a well-known public DNS is now only a
+  note when the DNS hijack test passes. It stays a warning if the test fails.
+
 ## [0.1.1] - 2026-12-06
 
 ### Added
