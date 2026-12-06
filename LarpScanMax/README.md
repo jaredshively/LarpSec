@@ -38,7 +38,7 @@
 
 ## Overview
 
-LarpScanMax is the bigger sibling of [LarpScan](../LarpScan/). It adds a **home network scan** next to the PC health and malware scan, and uses a white and pink look. The user opens one program, picks what to scan, and clicks **Run scan**. The program does the rest and writes a single plain-text report to the Desktop to send back. Nothing is emailed or uploaded.
+LarpScanMax is the bigger sibling of LarpScan, the original beta. It adds a **home network scan** next to the PC health and malware scan, and uses a white and pink look. The user opens one program, picks what to scan, and clicks **Run scan**. The program does the rest and writes a single plain-text report to the Desktop to send back. Nothing is emailed or uploaded.
 
 It is two parts packaged together:
 
