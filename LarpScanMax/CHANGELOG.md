@@ -4,6 +4,13 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [Unreleased]
+
+### Added
+- `ROADMAP.md` with the plan for upcoming versions (0.2 quality of life, 0.3 visual update,
+  0.4 more tools and scans, 0.5 optimization, 0.6 custom requests, 0.7 to 0.9 open slots,
+  1.0 official release).
+
 ## [0.1.2] - 2026-12-06
 
 ### Added

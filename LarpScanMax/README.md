@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>Version 0.1.2</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a>
+  <b>Version 0.1.2</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 <p align="center">
@@ -75,6 +75,8 @@ All modes produce one file: `LarpScanMax_<PCNAME>_<date>_<time>.txt`, with the v
 | `NetScan.ps1` | Job 2: home network scan |
 | `Build-LarpScanMax.ps1` | Builds everything into one `LarpScanMax.exe` |
 | `icon.png`, `icon.ico` | Picture shown in the window and the exe's icon (see [artwork](#adding-your-own-artwork)) |
+| `CHANGELOG.md` | History of every change, by version |
+| `ROADMAP.md` | The plan for upcoming versions |
 | `.gitignore` | Keeps built files, artwork GIFs and scan reports out of git |
 
 ## Building
@@ -147,7 +149,7 @@ Only run LarpScanMax on computers and networks you own or have clear permission 
 
 ## Versioning
 
-LarpScanMax follows [Semantic Versioning](https://semver.org/). The version is shown in the window title and at the top of every report, and each release is tagged in git as `larpscanmax-vX.Y.Z`. Every change is listed in the [changelog](CHANGELOG.md).
+LarpScanMax follows [Semantic Versioning](https://semver.org/). The version is shown in the window title and at the top of every report, and each release is tagged in git as `larpscanmax-vX.Y.Z`. Every change is listed in the [changelog](CHANGELOG.md), and the plan for upcoming versions is in the [roadmap](ROADMAP.md).
 
 ## Notes and limitations
 
