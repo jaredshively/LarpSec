@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" alt="LarpScan logo" width="180">
+</p>
+
 <h1 align="center">LarpScan</h1>
 
 <p align="center">
