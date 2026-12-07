@@ -29,7 +29,7 @@ param(
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 $script:Started = Get-Date
-$ScriptVersion = '0.1.2'
+$ScriptVersion = '0.2.0'
 
 if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
@@ -127,6 +127,9 @@ $script:VendorTable = @{
     'F4:F5:D8' = 'Google'
     '00:09:BF' = 'Nintendo'
     '00:17:AB' = 'Nintendo'
+    '28:FF:3C' = 'Apple'
+    'A0:D0:5B' = 'Samsung'
+    'D4:6C:6D' = 'CommScope (ISP router maker)'
 }
 function Get-VendorName {
     param([string]$Mac)
@@ -690,7 +693,11 @@ if (-not $script:NoNetwork) {
             $who = $d.Ip
             if ($d.Name) { $who = ('{0} ({1})' -f $d.Ip, $d.Name) }
             if ($d.Ip -eq $gw) { $who = ('{0} [router]' -f $d.Ip) }
-            Add-Result $pi.Level ('Open port {0} {1}' -f $port, $pi.Name) ('{0} - {1}' -f $who, $pi.Why)
+            if ($port -eq 1883 -and $d.Ip -eq $gw -and $httpsProbe) {
+                Add-Result 'INFO' ('Open port {0} {1}' -f $port, $pi.Name) ('{0} - ISP-supplied routers often run this for their own app or smart-home features. This scan only looks from inside your network, so it cannot say whether it is reachable from the internet. Not a problem on its own; if you use smart-home gear that talks to the router, make sure it needs a password.' -f $who)
+            } else {
+                Add-Result $pi.Level ('Open port {0} {1}' -f $port, $pi.Name) ('{0} - {1}' -f $who, $pi.Why)
+            }
             $anyPortFinding = $true
         }
     }
@@ -736,7 +743,7 @@ if (-not $script:NoNetwork) {
         if ($redirectsToHttps) {
             Add-Result 'PASS' 'Router admin over HTTP' 'Plain HTTP redirects to HTTPS.'
         } elseif ($httpsProbe) {
-            Add-Result 'WARN' 'Router admin over HTTP' 'The admin page is also reachable over plain HTTP. Anyone on the network could see the login.'
+            Add-Result 'INFO' 'Router admin over HTTP' 'The admin page is also reachable over plain HTTP. This is common on home routers. Log in using https:// so the password is encrypted; the risk is only someone already on your network watching a login typed over http.'
         } else {
             $d = ('The admin page only uses plain HTTP (status {0}' -f $httpProbe.Status)
             if ($httpProbe.Server) { $d += (', server {0}' -f $httpProbe.Server) }
@@ -842,7 +849,11 @@ if ($script:NoNetwork) {
                 foreach ($n in $newOnes) {
                     $nm = ''
                     if ($n.Name) { $nm = (' ({0})' -f $n.Name) }
-                    Add-Result 'WARN' 'New device' ('{0}{1}  MAC {2}. Make sure you know what this is.' -f $n.Ip, $nm, $n.Mac)
+                    if (Test-LocallyAdministeredMac ($n.Mac -replace ':', '')) {
+                        Add-Result 'INFO' 'New device (private MAC)' ('{0}{1}  MAC {2}. Phones, tablets and laptops use a private address that can change, so a known device can look new. Check your router device list if unsure.' -f $n.Ip, $nm, $n.Mac)
+                    } else {
+                        Add-Result 'WARN' 'New device' ('{0}{1}  MAC {2}. Make sure you know what this is.' -f $n.Ip, $nm, $n.Mac)
+                    }
                 }
             } else { Add-Result 'PASS' 'New devices' 'None since the last scan.' }
             if ($gone.Count -gt 0) {
@@ -879,6 +890,12 @@ if ($fail -gt 0 -or $warn -gt 0) {
     Add-Line ''
     foreach ($r in ($script:Results | Where-Object { $_.Level -eq 'FAIL' })) { Add-Line ('  [FAIL] {0}: {1}' -f $r.Name, $r.Detail) }
     foreach ($r in ($script:Results | Where-Object { $_.Level -eq 'WARN' })) { Add-Line ('  [WARN] {0}: {1}' -f $r.Name, $r.Detail) }
+}
+$infoItems = @($script:Results | Where-Object { $_.Level -eq 'INFO' })
+if ($infoItems.Count -gt 0) {
+    Add-Line ''
+    Add-Line 'Notes (not problems):'
+    foreach ($r in $infoItems) { Add-Line ('  [INFO] {0}: {1}' -f $r.Name, $r.Detail) }
 }
 Add-Line ''
 Add-Line 'Notes: only devices that answer on the local network are listed. Sleeping devices, and'

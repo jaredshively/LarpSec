@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.1.2**
+**Current version: 0.2.0**
 
 ## How versions work
 
@@ -19,8 +19,8 @@ ready for an official release.
 
 | Version | Theme | What goes in it |
 |---|---|---|
-| 0.1.x | First builds | Core app, PC scan, home network scan and early fixes (current) |
-| 0.2 | Quality of life | Big usability improvements, quieter and more useful warnings, small fixes |
+| 0.1.x | First builds | Core app, PC scan, home network scan and early fixes |
+| 0.2 | Quality of life | Big usability improvements, quieter and more useful warnings, small fixes (current) |
 | 0.3 | Major visual update | A redesigned look, layout and animations |
 | 0.4 | More tools and scans | New checks and new scan types |
 | 0.5 | Optimization | Faster scans and lower resource use |
@@ -28,19 +28,27 @@ ready for an official release.
 | 0.7 to 0.9 | Open slots | Changes that testing shows are needed |
 | 1.0 | Official release | Tested on several real PCs and networks, polished, and tagged as the first stable version |
 
-## Planned for 0.2 (quality of life)
+## 0.2 (quality of life)
 
-- New devices that use randomized addresses (phones, tablets, laptops) are shown as a note
-  instead of a warning, since those addresses change often.
-- The router's plain-HTTP admin page and the MQTT port are shown as notes when the router also
-  offers HTTPS, with an explanation of what they mean.
-- Other small usability fixes found while testing.
+Shipped in 0.2.0:
+
+- Detections inside archives and disk images (such as a Kali ISO) are judged separately from
+  live threats instead of showing "NOT CLEAN".
+- New devices with randomized addresses, and the router's HTTP admin page and MQTT port when
+  HTTPS is offered, are shown as notes with an explanation instead of warnings.
+- Quieter reports: LarpScanMax no longer flags itself, and Tailscale hosts entries, random
+  listening ports, aim trainers and the Maps service no longer raise warnings.
+- A few more maker labels.
+
+Still open for 0.2.x:
+
+- More maker labels for devices (send in the brands you see in your reports).
+- Other small usability fixes found while testing PC and Both modes.
 
 ## Ideas for later
 
 These are not scheduled yet. They are here so they are not forgotten.
 
-- More maker labels for devices found on the network.
 - Extra scan types and checks (0.4).
 - Speed and resource tuning for long scans (0.5).
 
