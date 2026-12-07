@@ -1,0 +1,46 @@
+name: Build LarpScanMax.exe
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # Uses the same build script and the same built-in csc that people run by hand,
+      # under Windows PowerShell 5.1, so CI catches anything that would break their build.
+      - name: Build with Build-LarpScanMax.ps1
+        shell: powershell
+        run: .\LarpScanMax\Build-LarpScanMax.ps1
+
+      - name: Check the exe
+        shell: powershell
+        run: |
+          $exe = Get-Item .\LarpScanMax\LarpScanMax.exe -ErrorAction Stop
+          $info = [System.Reflection.AssemblyName]::GetAssemblyName($exe.FullName)
+          $names = [System.Reflection.Assembly]::LoadFile($exe.FullName).GetManifestResourceNames()
+          foreach ($r in 'PcScan.ps1', 'NetScan.ps1', 'icon.png') {
+            if ($names -notcontains $r) { throw "LarpScanMax.exe is missing the embedded resource $r" }
+          }
+          $version = Select-String -Path .\LarpScanMax\LarpScanMax.cs -Pattern 'public const string Version = "([^"]+)"' |
+            ForEach-Object { $_.Matches[0].Groups[1].Value }
+          Write-Host ("Built {0} ({1:N1} MB), version {2}, resources: {3}" -f $info.Name, ($exe.Length / 1MB), $version, ($names -join ', '))
+          "LARPSCANMAX_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Upload LarpScanMax.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: LarpScanMax-${{ env.LARPSCANMAX_VERSION }}-${{ github.sha }}
+          path: LarpScanMax/LarpScanMax.exe
+          if-no-files-found: error
+          retention-days: 14
