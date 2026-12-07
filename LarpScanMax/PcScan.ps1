@@ -631,8 +631,9 @@ try {
         else { Add-Result 'FAIL' 'Gateway ping' "$gw not reachable" }
     } else { Add-Result 'FAIL' 'Network' 'No default gateway (not connected?)' }
 
-    if (Test-Connection -ComputerName 8.8.8.8 -Count 2 -Quiet) { Add-Result 'PASS' 'Internet ping' '8.8.8.8 reachable' }
-    else { Add-Result 'FAIL' 'Internet ping' '8.8.8.8 not reachable' }
+    $internetHost = '8.8.8.8'   # Google public DNS, used only as a well-known internet ping target
+    if (Test-Connection -ComputerName $internetHost -Count 2 -Quiet) { Add-Result 'PASS' 'Internet ping' "$internetHost reachable" }
+    else { Add-Result 'FAIL' 'Internet ping' "$internetHost not reachable" }
 
     $dns = Resolve-DnsName -Name microsoft.com -Type A -ErrorAction SilentlyContinue
     if ($dns) { Add-Result 'PASS' 'DNS lookup' 'microsoft.com resolved' } else { Add-Result 'FAIL' 'DNS lookup' 'Could not resolve microsoft.com' }
