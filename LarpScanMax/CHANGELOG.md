@@ -4,12 +4,64 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-06
 
-### Added
-- `ROADMAP.md` with the plan for upcoming versions (0.2 quality of life, 0.3 visual update,
-  0.4 more tools and scans, 0.5 optimization, 0.6 custom requests, 0.7 to 0.9 open slots,
-  1.0 official release).
+Quality-of-life release: fewer false alarms, clearer explanations, and a fix for a report that
+wrongly said "NOT CLEAN". Nothing was removed; checks that found real problems still do.
+
+### Fixed
+- **Malware scan wrongly said "NOT CLEAN - cleanup failed" for files inside archives.**
+  Defender looks inside ISO, ZIP, VHDX and similar files. When it flags something in there
+  (for example the hacking tools bundled in a Kali Linux ISO), it cannot remove one file from
+  the middle of an archive, so the scan used to report "active threats remaining" even though
+  nothing was running or installed. Now:
+  - Detections inside an archive or disk image get their own verdict, `ARCHIVE REVIEW`, shown
+    as a warning (not a failure). It names the file and the number of items.
+  - For files that look like a security/pen-testing image (Kali, Parrot and similar) the
+    report says this is expected and to check the SHA256 against the official download
+    page, or delete the file. For any other archive it says not to open it and to delete it
+    if you do not recognize it.
+  - Anything Defender finds outside an archive is judged exactly as before (`NOT CLEAN`,
+    `THREATS FOUND AND REMOVED`).
+  - The "Defender threats" history check follows the same rule.
+  - The detection list has a new `Where` column: `ON SYSTEM` or `in archive`.
+- **LarpScanMax listed itself as an unsigned program.** The program that started the scan is
+  now skipped in the signature check (it is noted in the report). Other unsigned programs
+  are still reported.
+- **Tailscale made the hosts file look suspicious.** Tailscale adds the names of your own
+  devices to the hosts file. Those lines (100.x.x.x ... .ts.net) are now listed separately
+  and not counted. Any other hosts-file entry still counts.
+- **"Defender last scan" ignored full scans.** It now uses whichever scan is newer, quick or
+  full, and says which one.
+- **Aim trainers were flagged as crack tools.** In "Suspicious folder names", `trainer` now
+  only matches as a whole word, so a folder like `FPSAimTrainer` is no longer flagged.
+- **"Failed services" warned about Downloaded Maps Manager (MapsBroker).** That service often
+  stops with an error and is harmless. It is still listed in the report but not counted.
+- **"Firewall allow-rules" was noisy.** The same program usually has a TCP and a UDP rule, so
+  the report now shows one line per program. Programs in a Temp folder are called out
+  (often leftovers from an installer or exam software; the rule is safe to delete).
+- **"New since last check: Listening programs" fired on every run.** Windows and signed apps
+  pick a new random high port each time they start, so these looked new every time. Those
+  ports are now treated as one "dynamic" entry. The first check after updating may still list
+  some listeners as new, one time only, while the saved baseline catches up.
+
+### Changed
+- **Network scan: new devices with a private (randomized) MAC address are now a note.**
+  Phones, tablets and laptops use a private address that can change, so a device you know
+  can look new. These show as `[INFO] New device (private MAC)`. New devices with a normal
+  MAC address stay a warning.
+- **Network scan: the router's plain-HTTP admin page is a note when the router also offers
+  HTTPS.** This is common on home routers. The note explains the real risk (someone already on
+  your network could watch a login typed over http) and says to log in with https://. It stays
+  a warning when HTTPS is not offered at all.
+- **Network scan: MQTT (port 1883) on the router is a note when the router also offers
+  HTTPS.** ISP-supplied routers often run it for their own app or smart-home features. The
+  note says the scan only looks from inside your network, so it cannot tell whether the port is
+  reachable from the internet. MQTT on any other device stays a warning.
+- **Notes are no longer lost.** `[INFO]` items are listed at the end of the network summary
+  under "Notes (not problems)".
+- **More maker labels:** Apple (28:FF:3C), Samsung (A0:D0:5B) and CommScope, the maker of many
+  ISP routers (D4:6C:6D), checked against the IEEE registry.
 
 ## [0.1.2] - 2026-12-06
 

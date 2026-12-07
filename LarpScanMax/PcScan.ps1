@@ -13,7 +13,7 @@ param([string]$OutDir, [switch]$QuickScan, [switch]$SkipDownloads, [switch]$Offl
 $FullScan = -not $QuickScan
 
 $ErrorActionPreference = 'SilentlyContinue'
-$ScriptVersion = '0.1.2 (part of LarpScanMax)'
+$ScriptVersion = '0.2.0 (part of LarpScanMax)'
 $startTime = Get-Date
 
 # --- Where to save (resolve the real user's Desktop BEFORE elevating) ---
@@ -153,6 +153,24 @@ function Get-ExePath([string]$Cmd) {
 
 function Test-UserPath([string]$P) {
     return [bool]($P -and $P -match '\\Users\\|\\ProgramData\\|\\Temp\\|\\AppData\\|\\Downloads\\|\\Public\\')
+}
+
+# A detection inside an archive or disk image (ISO, ZIP, VHDX...) is a stored file, not a running program.
+# Defender reports these as "containerfile:<archive>" plus "file:<archive>-><path inside it>".
+function Test-ContainedDetection($Resources) {
+    $files = @($Resources | Where-Object { $_ -match '^file:_' })
+    if ($files.Count -eq 0) { return $false }
+    foreach ($f in $files) {
+        if ($f -notmatch '\.(iso|img|vhd|vhdx|vmdk|ova|zip|7z|rar|tar|gz|tgz|xz|bz2|cab)->') { return $false }
+    }
+    return $true
+}
+function Get-ContainerFiles($Detections) {
+    $list = @()
+    foreach ($d in $Detections) {
+        foreach ($r in @($d.Resources)) { if ($r -match '^containerfile:_(.+)$') { $list += $Matches[1].Trim() } }
+    }
+    return @($list | Sort-Object -Unique)
 }
 
 function Get-Reg([string]$Path, [string]$Name) {
@@ -355,21 +373,45 @@ try {
         Start-Sleep -Seconds 3
         $found    = @(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $scanStart.AddMinutes(-1) })
         $active   = @(Get-MpThreat | Where-Object { $_.IsActive })
-        $failed   = @($found | Where-Object { -not $_.ActionSuccess })
+        # Split what was found: files stored inside archives/disk images vs. files on the live system
+        $inArchive = @($found  | Where-Object { Test-ContainedDetection $_.Resources })
+        $onSystem  = @($found  | Where-Object { -not (Test-ContainedDetection $_.Resources) })
+        $failed    = @($onSystem | Where-Object { -not $_.ActionSuccess })
+        $activeSys = @($active | Where-Object { -not (Test-ContainedDetection $_.Resources) })
+        $containers = @(Get-ContainerFiles $inArchive)
         $names    = @{}; foreach ($t in (Get-MpThreat)) { $names[$t.ThreatID] = $t.ThreatName }
 
         if ($found.Count) {
             Add-Line ''
             Add-Line 'Threats found during this scan:'
-            Add-Table ($found | Select-Object @{n='Threat';e={ $names[$_.ThreatID] }}, ActionSuccess, @{n='Resource';e={ ($_.Resources -join '; ') }})
+            Add-Table ($found | Select-Object @{n='Threat';e={ $names[$_.ThreatID] }}, ActionSuccess,
+                @{n='Where';e={ if (Test-ContainedDetection $_.Resources) { 'in archive' } else { 'ON SYSTEM' } }},
+                @{n='Resource';e={ ($_.Resources -join '; ') }})
         }
         Add-Line ''
-        Add-Line "Threats found this scan : $($found.Count)"
-        Add-Line "Active threats remaining: $($active.Count)"
+        Add-Line "Threats found this scan : $($found.Count)  ($($onSystem.Count) on the system, $($inArchive.Count) inside archives/disk images)"
+        Add-Line "Active threats remaining: $($activeSys.Count) on the system, $($active.Count - $activeSys.Count) inside archives/disk images"
+
+        if ($containers.Count) {
+            Add-Line ''
+            Add-Line 'Archive / disk-image files that contain flagged items (stored files, not running programs):'
+            foreach ($c in $containers) {
+                $n = @($inArchive | Where-Object { @($_.Resources) -contains "containerfile:_$c" }).Count
+                Add-Line "  $c  ($n detection(s))"
+                if ($c -match 'kali|parrot|blackarch|pentoo|remnux|backbox|samurai') {
+                    Add-Line '    Looks like a security/pen-testing image. These are expected to trigger antivirus.'
+                    Add-Line '    Check its SHA256 against the official download page, or delete it if you no longer need it.'
+                } else {
+                    Add-Line '    Do not open or extract this file. If you do not recognize it, delete it.'
+                }
+            }
+            Add-Line 'Nothing in these files is running or installed. Mounting or extracting one would put the flagged files on the disk.'
+        }
 
         if (-not $finished)                          { $script:MalwareVerdict = 'INCOMPLETE - scan did not finish in time; re-run' }
-        elseif ($active.Count -gt 0 -or $failed.Count -gt 0) { $script:MalwareVerdict = 'NOT CLEAN - active threat(s) found, cleanup failed' }
-        elseif ($found.Count -gt 0)                  { $script:MalwareVerdict = 'THREATS FOUND AND REMOVED - change passwords' + $(if (-not $FullScan) { '; run a full scan' }) }
+        elseif ($activeSys.Count -gt 0 -or $failed.Count -gt 0) { $script:MalwareVerdict = 'NOT CLEAN - active threat(s) found, cleanup failed' }
+        elseif ($onSystem.Count -gt 0)               { $script:MalwareVerdict = 'THREATS FOUND AND REMOVED - change passwords' + $(if (-not $FullScan) { '; run a full scan' }) }
+        elseif ($inArchive.Count -gt 0)              { $script:MalwareVerdict = "ARCHIVE REVIEW - $($inArchive.Count) flagged item(s) stored inside $($containers.Count) archive/disk-image file(s); nothing found running or installed" }
         else                                         { $script:MalwareVerdict = 'CLEAN - no malware detected' }
     }
 } catch {
@@ -390,8 +432,12 @@ try {
     Add-Line "Running from suspicious folders : $($procs.Count)";  if ($procs.Count)  { Add-Table $procs }
     Add-Line "Startup items from those folders: $($starts.Count)"; if ($starts.Count) { Add-Table $starts }
     Add-Line "Scheduled tasks from those paths: $($tasks.Count)";  if ($tasks.Count)  { Add-Table $tasks }
-    $hosts = @(Get-Content "$env:SystemRoot\System32\drivers\etc\hosts" | Where-Object { $_ -and $_ -notmatch '^\s*#' })
+    $hostsAll = @(Get-Content "$env:SystemRoot\System32\drivers\etc\hosts" | Where-Object { $_ -and $_ -notmatch '^\s*#' })
+    # Tailscale writes the names of your own devices into the hosts file; that is normal
+    $hostsTs  = @($hostsAll | Where-Object { $_ -match '^\s*100\.\d+\.\d+\.\d+\s+\S+\.ts\.net\.?(\s|$)' })
+    $hosts    = @($hostsAll | Where-Object { $hostsTs -notcontains $_ })
     Add-Line "Active entries in hosts file     : $($hosts.Count)"; if ($hosts.Count) { $hosts | ForEach-Object { Add-Line "  $_" } }
+    if ($hostsTs.Count) { Add-Line "Tailscale entries in hosts file     : $($hostsTs.Count)  (normal, not counted)" }
     $ind = $procs.Count + $starts.Count + $tasks.Count + $hosts.Count
     if ($ind -gt 0) { Add-Result 'WARN' 'Suspicious indicators' "$ind item(s) to review (may be harmless, e.g. installers)" }
     else            { Add-Result 'PASS' 'Suspicious indicators' 'None found' }
@@ -449,10 +495,12 @@ try {
         elseif ($sa -gt 3) { Add-Result 'WARN' 'Defender definitions' "$sa days old" }
         else               { Add-Result 'PASS' 'Defender definitions' "$sa days old" }
 
-        $qa = $mp.QuickScanAge
-        if     ($qa -gt 14) { Add-Result 'FAIL' 'Defender last scan' "Last quick scan $qa days ago" }
-        elseif ($qa -gt 7)  { Add-Result 'WARN' 'Defender last scan' "Last quick scan $qa days ago" }
-        else                { Add-Result 'PASS' 'Defender last scan' "Last quick scan $qa days ago" }
+        # Use whichever scan is newer, quick or full
+        $qa = $mp.QuickScanAge; $scanKind = 'quick'
+        if ($null -ne $mp.FullScanAge -and [uint32]$mp.FullScanAge -lt [uint32]$qa) { $qa = $mp.FullScanAge; $scanKind = 'full' }
+        if     ($qa -gt 14) { Add-Result 'FAIL' 'Defender last scan' "Last $scanKind scan $qa days ago" }
+        elseif ($qa -gt 7)  { Add-Result 'WARN' 'Defender last scan' "Last $scanKind scan $qa days ago" }
+        else                { Add-Result 'PASS' 'Defender last scan' "Last $scanKind scan $qa days ago" }
     }
 
     if ($pref) {
@@ -496,10 +544,13 @@ try {
         Add-Table ($det | Sort-Object InitialDetectionTime -Descending | Select-Object -First 15 InitialDetectionTime,
             @{n='Threat';e={ $names[$_.ThreatID] }}, ActionSuccess, @{n='Resource';e={ ($_.Resources -join '; ') }})
     } else { Add-Line '(none recorded)' }
-    $active = @($det | Where-Object { -not $_.ActionSuccess }).Count
-    if ($active -gt 0)       { Add-Result 'FAIL' 'Defender threats' "$active detection(s) where cleanup did NOT succeed" }
-    elseif ($recent.Count)   { Add-Result 'WARN' 'Defender threats' "$($recent.Count) threat(s) detected in last 30 days (cleaned)" }
-    else                     { Add-Result 'PASS' 'Defender threats' 'No detections in last 30 days' }
+    $active    = @($det | Where-Object { -not $_.ActionSuccess -and -not (Test-ContainedDetection $_.Resources) }).Count
+    $recentSys = @($recent | Where-Object { -not (Test-ContainedDetection $_.Resources) })
+    $recentArc = $recent.Count - $recentSys.Count
+    if ($active -gt 0)            { Add-Result 'FAIL' 'Defender threats' "$active detection(s) where cleanup did NOT succeed" }
+    elseif ($recentSys.Count)     { Add-Result 'WARN' 'Defender threats' ("$($recentSys.Count) threat(s) detected in last 30 days (cleaned)" + $(if ($recentArc) { ", plus $recentArc inside archive/disk-image files" })) }
+    elseif ($recentArc -gt 0)     { Add-Result 'WARN' 'Defender threats' "$recentArc detection(s) in last 30 days, all inside archive/disk-image files (see MALWARE SCAN section)" }
+    else                          { Add-Result 'PASS' 'Defender threats' 'No detections in last 30 days' }
 
     # Defender operational log: detections, protection disabled, settings changed
     Add-Line ''
@@ -551,9 +602,13 @@ try {
 Step 'Services'
 Add-Section 'SERVICES'
 try {
-    $svc = Get-CimInstance Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -ne 'Running' -and $_.ExitCode -ne 0 }
+    $svcAll = @(Get-CimInstance Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -ne 'Running' -and $_.ExitCode -ne 0 })
+    # Downloaded Maps Manager often stops with an error and is harmless; list it but do not warn about it
+    $svcOk  = @($svcAll | Where-Object { $_.Name -eq 'MapsBroker' })
+    $svc    = @($svcAll | Where-Object { $_.Name -ne 'MapsBroker' })
     Add-Line 'Automatic services that are stopped AND exited with an error:'
     Add-Table ($svc | Select-Object Name, DisplayName, State, ExitCode)
+    if ($svcOk.Count) { Add-Line 'Known harmless (not counted): Downloaded Maps Manager (MapsBroker)' }
     $n = @($svc).Count
     if ($n -gt 0) { Add-Result 'WARN' 'Failed services' "$n automatic service(s) stopped with errors" }
     else          { Add-Result 'PASS' 'Failed services' 'None' }
@@ -626,7 +681,7 @@ try {
 } catch {}
 
 # ================================================================ EXTENDED SECURITY CHECKS
-$riskWords   = 'crack|keygen|key\s?gen|patcher|activator|kmspico|kmsauto|\bkms\b|loader|torrent|vuze|emule|limewire|repack|fitgirl|trainer|cheat\s?engine|hack|bypass'
+$riskWords   = 'crack|keygen|key\s?gen|patcher|activator|kmspico|kmsauto|\bkms\b|loader|torrent|vuze|emule|limewire|repack|fitgirl|\btrainer\b|cheat\s?engine|hack|bypass'
 $remoteTools = 'anydesk|teamviewer|ultraviewer|rustdesk|supremo|ammyy|screenconnect|connectwise|splashtop|logmein|radmin|tightvnc|realvnc|ultravnc|\bvnc\b|dwservice|atera|meshagent|mesh agent|zoho assist|gotoassist|chrome remote'
 $userDirs    = @(Get-ChildItem 'C:\Users' -Directory -Force | Where-Object { $_.Name -notin 'Public', 'Default', 'Default User', 'All Users' })
 
@@ -753,7 +808,11 @@ try {
     }
     $rows = @($rows)
     Add-Line "Distinct programs checked: $($rows.Count)"
-    $notValid = @($rows | Where-Object { $_.Signature -ne 'Valid' })
+    # This app is not code-signed yet, so leave out the program that started this scan
+    $selfPath = $null
+    try { $selfPath = (Get-Process -Id (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId -ErrorAction Stop).Path } catch {}
+    $notValid = @($rows | Where-Object { $_.Signature -ne 'Valid' -and (-not $selfPath -or $_.Path -ne $selfPath) })
+    if ($selfPath -and ($rows | Where-Object { $_.Path -eq $selfPath -and $_.Signature -ne 'Valid' })) { Add-Line "(Skipped, this app: $selfPath)" }
     Add-Line 'Not validly signed:'
     Add-Table ($notValid | Sort-Object UserFolder -Descending | Select-Object Program, Signature, UserFolder, Path)
     $tamper = @($rows | Where-Object { $_.Signature -eq 'HashMismatch' })
@@ -939,8 +998,15 @@ try {
         $af = $_ | Get-NetFirewallApplicationFilter
         if ($af.Program -and $af.Program -ne 'Any' -and (Test-UserPath $af.Program)) { [pscustomobject]@{ Rule = $_.DisplayName; Program = $af.Program } }
     })
-    Add-Table $fwBad
-    if ($fwBad.Count) { Add-Result 'WARN' 'Firewall allow-rules' "$($fwBad.Count) inbound rule(s) for programs in user folders" } else { Add-Result 'PASS' 'Firewall allow-rules' 'None suspicious' }
+    # The same program usually has a TCP and a UDP rule, so show one line per program
+    $fwProgs = @($fwBad | Group-Object Program | ForEach-Object { [pscustomobject]@{ Program = $_.Name; Rules = $_.Count; Name = ($_.Group | Select-Object -First 1).Rule } })
+    $fwTemp  = @($fwProgs | Where-Object { $_.Program -match '\\Temp\\' })
+    Add-Table $fwProgs
+    if ($fwProgs.Count) {
+        $fwMsg = "$($fwProgs.Count) program(s) in user folders have inbound allow-rules (usually games and chat apps)"
+        if ($fwTemp.Count) { $fwMsg += "; $($fwTemp.Count) in a Temp folder, often a leftover from an installer, safe to delete the rule" }
+        Add-Result 'WARN' 'Firewall allow-rules' $fwMsg
+    } else { Add-Result 'PASS' 'Firewall allow-rules' 'None suspicious' }
 } catch { Add-Result 'WARN' 'Security settings' 'Could not complete' }
 
 # ---------------------------------------------------------------- ACCOUNTS & REMOTE ACCESS
@@ -1033,7 +1099,10 @@ try {
         $pr = $pmap[[int]$c.OwningProcess]
         $path = $null; $pname = 'unknown'; if ($pr) { $pname = $pr.Name; $path = $pr.Path }
         $sg = Get-Sig $path
-        $script:Snap.Listening += "$pname|$($c.LocalPort)"
+        # Windows and signed apps pick a new random high port every boot; do not call that "new"
+        $portKey = "$($c.LocalPort)"
+        if ($c.LocalPort -ge 49152 -and ($sg.Status -eq 'Valid' -or $pname -in 'services', 'spoolsv', 'lsass', 'wininit', 'svchost', 'System')) { $portKey = 'dynamic' }
+        if ($script:Snap.Listening -notcontains "$pname|$portKey") { $script:Snap.Listening += "$pname|$portKey" }
         [pscustomobject]@{ Process = $pname; Port = $c.LocalPort; Signature = $sg.Status; UserFolder = (Test-UserPath $path) }
     }
     $lisRows = @($lisRows | Sort-Object Port -Unique)
