@@ -35,11 +35,10 @@ jobs:
         uses: microsoft/psscriptanalyzer-action@6b2948b1944407914a58661c49941824d149734f
         with:
           # Check https://github.com/microsoft/action-psscriptanalyzer for more info about the options.
-          # The below set up runs PSScriptAnalyzer to your entire repository and runs some basic security rules.
+          # Runs the full default rule set over the whole repository. Every finding
+          # (Error, Warning, Information) shows up under Security > Code scanning.
           path: .\
           recurse: true
-          # Include your own basic security rules. Removing this option will run all the rules
-          includeRule: '"PSAvoidGlobalAliases", "PSAvoidUsingConvertToSecureStringWithPlainText"'
           output: results.sarif
 
       # Upload the SARIF file generated in the previous step
@@ -47,3 +46,23 @@ jobs:
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: results.sarif
+
+  gate:
+    # Code scanning only reports; this job fails the check if any Error-severity rule fires.
+    name: PSScriptAnalyzer errors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Fail on Error-severity findings
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $all = Invoke-ScriptAnalyzer -Path . -Recurse
+          $all | Group-Object Severity | ForEach-Object { Write-Host ("{0}: {1}" -f $_.Name, $_.Count) }
+          $errors = $all | Where-Object Severity -eq 'Error'
+          if ($errors) {
+            $errors | Format-Table RuleName, ScriptName, Line, Message -AutoSize -Wrap | Out-String -Width 200 | Write-Host
+            throw "PSScriptAnalyzer found $(@($errors).Count) Error-severity issue(s)."
+          }
