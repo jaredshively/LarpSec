@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.0**
+**Current version: 0.2.1**
 
 ## How versions work
 
@@ -40,10 +40,18 @@ Shipped in 0.2.0:
   listening ports, aim trainers and the Maps service no longer raise warnings.
 - A few more maker labels.
 
+Shipped in 0.2.1 (fixes from the first end-to-end test of PC, Network and Both modes):
+
+- The Downloads review works again (it always found 0 files), and a new warning lists ISO and
+  other disk-image files in Downloads, Desktop and Documents.
+- Store apps no longer show as unsigned, app updates (such as OneDrive) no longer look like new
+  scheduled tasks, and self-built PCs show "not set by the maker" instead of placeholder text.
+
 Still open for 0.2.x:
 
+- 0.2.2: ask for the person's name and save the report as `<name> - <scan type>.txt`.
 - More maker labels for devices (send in the brands you see in your reports).
-- Other small usability fixes found while testing PC and Both modes.
+- Other small usability fixes found while testing.
 
 ## Ideas for later
 

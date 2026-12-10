@@ -4,7 +4,7 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
-## [Unreleased] - planned 0.2.1
+## [0.2.1] - 2026-12-09
 
 Fixes found in the first real end-to-end test (v0.1.2 full scan and v0.2.0 Both + Quick).
 
@@ -24,6 +24,8 @@ Fixes found in the first real end-to-end test (v0.1.2 full scan and v0.2.0 Both 
   The report and the window now say the maker did not set it.
 - **Network device names were cut off** (for example the router's maker label). The Name
   column is wider.
+- **Quick scan time estimate.** Quick scans finished in 3 to 4 minutes in testing, so the
+  estimate now says about 5 to 30 minutes instead of 20 to 30.
 
 ### Added
 - **Disk image files warning.** ISO, IMG, VHD, VHDX, VMDK and OVA files in each user's
