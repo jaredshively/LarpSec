@@ -4,6 +4,34 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [Unreleased] - planned 0.2.1
+
+Fixes found in the first real end-to-end test (v0.1.2 full scan and v0.2.0 Both + Quick).
+
+### Fixed
+- **Downloads review always found 0 files.** The folder search used a wildcard path
+  (`C:\Users\*\Downloads`) together with a recursive search, which makes Windows PowerShell
+  treat `Downloads` as a file-name filter. Each user's Downloads folder is now listed by name,
+  plus the current user's real Downloads location if it was moved to another drive.
+- **Microsoft Store apps showed as "NotSigned"** (for example Widgets and the Start feed).
+  Store apps are signed as a whole package, not file by file. Files in a Store or system
+  package are now treated as signed.
+- **App updates looked like new scheduled tasks or startup entries.** Apps such as OneDrive
+  keep each version in its own folder, so every update looked new. Version-number folders are
+  ignored when comparing with the last check. The first check after updating may list these
+  once while the saved baseline catches up.
+- **Placeholder PC model and serial.** Self-built PCs often report "To Be Filled By O.E.M.".
+  The report and the window now say the maker did not set it.
+- **Network device names were cut off** (for example the router's maker label). The Name
+  column is wider.
+
+### Added
+- **Disk image files warning.** ISO, IMG, VHD, VHDX, VMDK and OVA files in each user's
+  Downloads, Desktop and Documents are listed with size and date and raised as a warning.
+  Most people never have one, so one you do not remember is worth a look. Security and
+  pen-testing images (Kali, Parrot and similar) are labelled, with a note that Defender
+  flagging tools inside them is expected. Skipped with `-SkipDownloads`.
+
 ## [0.2.0] - 2026-12-06
 
 Quality-of-life release: fewer false alarms, clearer explanations, and a fix for a report that

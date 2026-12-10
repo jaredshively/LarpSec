@@ -765,7 +765,11 @@ namespace LarpScanMax
             }
             if (cs != null)
             {
-                rows.Add(new string[] { "Host", (Convert.ToString(cs["Manufacturer"]) + " " + Convert.ToString(cs["Model"])).Trim() });
+                // Self-built PCs often keep the motherboard maker's placeholder text instead of a real name
+                string maker = OemValue(Convert.ToString(cs["Manufacturer"]));
+                string model = OemValue(Convert.ToString(cs["Model"]));
+                string host = (maker == model ? maker : (maker + " " + model)).Trim();
+                rows.Add(new string[] { "Host", host.Length > 0 ? host : "Custom-built PC" });
             }
             if (os != null)
             {
@@ -802,6 +806,18 @@ namespace LarpScanMax
         void AppendTerm(string line, Color c)
         {
             term.AddLine(line, c);
+        }
+
+        // Returns "" for the placeholder text that motherboard makers leave in place of a real PC name
+        static string OemValue(string v)
+        {
+            string t = (v ?? "").Trim();
+            string[] placeholders = { "To Be Filled By O.E.M.", "System manufacturer", "System Product Name", "Default string", "O.E.M." };
+            foreach (string p in placeholders)
+            {
+                if (string.Equals(t, p, StringComparison.OrdinalIgnoreCase)) { return ""; }
+            }
+            return t;
         }
 
         string Pick(string[] pool)

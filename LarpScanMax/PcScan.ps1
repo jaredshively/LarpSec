@@ -121,6 +121,22 @@ function Step($Msg) {
 $script:SigCache = @{}
 $script:Snap = @{ Startup = @(); Tasks = @(); Services = @(); Apps = @(); Users = @(); Admins = @(); Extensions = @(); Listening = @() }
 
+# Maps each installed Store/system app folder to how its package is signed (Store, System, Developer, None)
+$script:AppxKinds = $null
+function Get-AppxKind([string]$Root) {
+    if ($null -eq $script:AppxKinds) {
+        $script:AppxKinds = @{}
+        try {
+            foreach ($pk in @(Get-AppxPackage -AllUsers -ErrorAction Stop)) {
+                if ($pk.InstallLocation) { $script:AppxKinds[$pk.InstallLocation.TrimEnd('\').ToLower()] = [string]$pk.SignatureKind }
+            }
+        } catch { Write-Verbose 'Get-AppxPackage failed' }
+    }
+    $k = $Root.TrimEnd('\').ToLower()
+    if ($script:AppxKinds.ContainsKey($k)) { return $script:AppxKinds[$k] }
+    return ''
+}
+
 function Get-Sig([string]$Path) {
     if (-not $Path) { return [pscustomobject]@{ Status = 'Unknown'; Signer = '' } }
     if ($script:SigCache.ContainsKey($Path)) { return $script:SigCache[$Path] }
@@ -131,6 +147,12 @@ function Get-Sig([string]$Path) {
             $signer = ''
             if ($s.SignerCertificate -and $s.SignerCertificate.Subject -match 'CN=("[^"]+"|[^,]+)') { $signer = $Matches[1].Trim('"') }
             $r = [pscustomobject]@{ Status = [string]$s.Status; Signer = $signer }
+            # Microsoft Store apps are signed as a whole package, not file by file, so Windows reports their
+            # files as NotSigned. Trust them when Windows lists the package as a Store or system package.
+            if ($r.Status -eq 'NotSigned' -and $Path -match '^(.*\\WindowsApps\\[^\\]+)\\') {
+                $kind = Get-AppxKind $Matches[1]
+                if ($kind -in 'Store', 'System') { $r = [pscustomobject]@{ Status = 'Valid'; Signer = "Microsoft Store package ($kind)" } }
+            }
         } else { $r = [pscustomobject]@{ Status = 'Missing'; Signer = '' } }
     } catch { $r = [pscustomobject]@{ Status = 'Error'; Signer = '' } }
     $script:SigCache[$Path] = $r
@@ -149,6 +171,12 @@ function Get-ExePath([string]$Cmd) {
         if ($g -and $g.Source) { $p = $g.Source }
     }
     return $p
+}
+
+# Apps such as OneDrive keep each version in its own folder (...\OneDrive\26.218.1108.0006\...), so every update
+# made the same task or startup entry look new. Version-number folders are replaced with * before comparing.
+function Get-StableKey([string]$Text) {
+    return ($Text -replace '(?<=\\|/)v?\d+(\.\d+){2,}(?=\\|/)', '*' -replace '(?<=\\|/)app-\d+(\.\d+)+(?=\\|/)', 'app-*')
 }
 
 function Test-UserPath([string]$P) {
@@ -208,8 +236,14 @@ try {
     $up   = (Get-Date) - $os.LastBootUpTime
     Add-Line "Computer name : $env:COMPUTERNAME"
     Add-Line "User          : $env:USERNAME"
-    Add-Line "Model         : $($cs.Manufacturer) $($cs.Model)"
-    Add-Line "Serial        : $($bios.SerialNumber)"
+    # Self-built PCs often keep the motherboard maker's placeholder text instead of a real name or serial
+    $oemRx = '^\s*(To Be Filled By O\.E\.M\.|System manufacturer|System Product Name|System Serial Number|Default string|O\.E\.M\.|None|0+)?\s*$'
+    $model = (@($cs.Manufacturer, $cs.Model) | Where-Object { [string]$_ -notmatch $oemRx } | Select-Object -Unique) -join ' '
+    if (-not $model) { $model = '(not set by the maker; common on self-built PCs)' }
+    $serial = [string]$bios.SerialNumber
+    if ($serial -match $oemRx) { $serial = '(not set by the maker)' }
+    Add-Line "Model         : $model"
+    Add-Line "Serial        : $serial"
     Add-Line "Windows       : $($os.Caption) (build $($os.BuildNumber), version $($os.Version))"
     Add-Line "Last boot     : $($os.LastBootUpTime)"
     Add-Line ("Uptime        : {0} days, {1} hours" -f $up.Days, $up.Hours)
@@ -708,7 +742,7 @@ try {
             $exe = Get-ExePath ([string]$prop.Value)
             $sg  = Get-Sig $exe
             $runRows += [pscustomobject]@{ Location = $k; Name = $prop.Name; Command = [string]$prop.Value; Signature = $sg.Status; Signer = $sg.Signer; UserFolder = (Test-UserPath $exe) }
-            $script:Snap.Startup += "RUN|$($prop.Name)|$($prop.Value)"
+            $script:Snap.Startup += "RUN|$($prop.Name)|$(Get-StableKey ([string]$prop.Value))"
         }
     }
     Add-Table $runRows
@@ -740,7 +774,7 @@ try {
             $sg  = Get-Sig $exe
             $sus = [bool](("$($a.Execute) $($a.Arguments)") -match $susArgs)
             $taskRows += [pscustomobject]@{ Task = "$($t.TaskPath)$($t.TaskName)"; State = $t.State; Runs = $a.Execute; Args = $a.Arguments; Signature = $sg.Status; SuspiciousArgs = $sus; UserFolder = (Test-UserPath $exe) }
-            $script:Snap.Tasks += "$($t.TaskPath)$($t.TaskName)|$($a.Execute)"
+            $script:Snap.Tasks += "$($t.TaskPath)$($t.TaskName)|$(Get-StableKey ([string]$a.Execute))"
         }
     }
     Add-Table ($taskRows | Select-Object Task, State, Runs, Signature, SuspiciousArgs, UserFolder)
@@ -1159,8 +1193,19 @@ if (-not $SkipDownloads) {
     Add-Section 'DOWNLOADS FOLDER (file names, dates and source websites only; contents are never read)'
     try {
         $execExt = '.exe', '.msi', '.dll', '.scr', '.bat', '.cmd', '.ps1', '.vbs', '.js', '.jse', '.wsf', '.hta', '.jar', '.lnk', '.iso', '.img', '.com', '.cpl', '.reg', '.zip', '.rar', '.7z', '.apk'
-        $dlFiles = @(Get-ChildItem -Path 'C:\Users\*\Downloads' -File -Recurse -Depth 2 -Force -ErrorAction SilentlyContinue |
-                     Where-Object { $execExt -contains $_.Extension.ToLower() } | Sort-Object LastWriteTime -Descending | Select-Object -First 300)
+        # List each user's folders by name first. A wildcard path such as C:\Users\*\Downloads combined
+        # with -Recurse makes Windows PowerShell treat 'Downloads' as a file-name filter, which found nothing.
+        $userRoots = @(Get-ChildItem -LiteralPath 'C:\Users' -Directory -Force -ErrorAction SilentlyContinue |
+                       Where-Object { $_.Name -notin 'Public', 'Default', 'Default User', 'All Users' } | ForEach-Object FullName)
+        $dlDirs = New-Object System.Collections.Generic.List[string]
+        foreach ($r in $userRoots) { $d = Join-Path $r 'Downloads'; if (Test-Path -LiteralPath $d) { [void]$dlDirs.Add($d) } }
+        # The Downloads folder can be moved (for example to another drive); include the current user's real location
+        try {
+            $kf = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop).'{374DE290-123F-4565-9164-39C4925E467B}'
+            if ($kf) { $kf = [Environment]::ExpandEnvironmentVariables($kf); if ((Test-Path -LiteralPath $kf) -and -not ($dlDirs -contains $kf)) { [void]$dlDirs.Add($kf) } }
+        } catch { Write-Verbose 'Downloads known-folder lookup failed' }
+        $dlFiles = @(foreach ($d in $dlDirs) { Get-ChildItem -LiteralPath $d -File -Recurse -Depth 2 -Force -ErrorAction SilentlyContinue }) |
+                   Where-Object { $execExt -contains $_.Extension.ToLower() } | Sort-Object LastWriteTime -Descending | Select-Object -First 300
         $dlRows = foreach ($f in $dlFiles) {
             $ext = $f.Extension.ToLower()
             $sig = ''
@@ -1192,6 +1237,40 @@ if (-not $SkipDownloads) {
         if ($unsigned.Count -ge 5) { Add-Result 'WARN' 'Unsigned downloads' "$($unsigned.Count) unsigned installers/programs in Downloads" }
         elseif (-not $dblFiles.Count) { Add-Result 'PASS' 'Downloads review' "$($dlRows.Count) item(s) reviewed, $($unsigned.Count) unsigned installer(s)" }
     } catch { Add-Result 'WARN' 'Downloads review' 'Could not complete' }
+
+    # Disk images (ISO, IMG, VHD...) are rare on a normal PC. They are not running programs, but one you do not
+    # remember downloading is worth a look, and security/pen-testing images contain hacking tools that Defender flags.
+    Add-Section 'DISK IMAGE FILES (ISO, IMG, VHD...) IN USER FOLDERS'
+    try {
+        $imgExt = '.iso', '.img', '.vhd', '.vhdx', '.vmdk', '.ova'
+        $imgDirs = New-Object System.Collections.Generic.List[string]
+        foreach ($d in $dlDirs) { [void]$imgDirs.Add($d) }
+        foreach ($r in $userRoots) { foreach ($sub in 'Desktop', 'Documents') { $d = Join-Path $r $sub; if (Test-Path -LiteralPath $d) { [void]$imgDirs.Add($d) } } }
+        $imgFiles = @(foreach ($d in ($imgDirs | Select-Object -Unique)) { Get-ChildItem -LiteralPath $d -File -Recurse -Depth 2 -Force -ErrorAction SilentlyContinue } ) |
+                    Where-Object { $imgExt -contains $_.Extension.ToLower() } | Sort-Object FullName -Unique | Sort-Object LastWriteTime -Descending
+        $imgFiles = @($imgFiles)
+        $penRx = 'kali|parrot|blackarch|pentoo|backbox|commando|remnux|tails'
+        $imgRows = foreach ($f in $imgFiles) {
+            [pscustomobject]@{ File = $f.Name; GB = [math]::Round($f.Length / 1GB, 2); Modified = $f.LastWriteTime.ToString('yyyy-MM-dd'); Kind = $(if ($f.Name -match $penRx) { 'security/pen-testing' } else { '' }); Folder = $f.DirectoryName }
+        }
+        $imgRows = @($imgRows)
+        Add-Line "Disk image files found: $($imgRows.Count)"
+        if ($imgRows.Count) {
+            Add-Table ($imgRows | Select-Object -First 50 File, GB, Modified, Kind, Folder)
+            Add-Line ''
+            Add-Line 'A disk image is a packed copy of a disc or drive, usually an operating system installer.'
+            Add-Line 'It does nothing on its own until it is opened, mounted or used to install something.'
+            Add-Line 'If you do not remember downloading one, do not open it; delete it. If you use it, keep it,'
+            Add-Line 'and check its SHA256 against the official download page.'
+            $pen = @($imgRows | Where-Object { $_.Kind })
+            if ($pen.Count) {
+                Add-Line 'Security/pen-testing images (such as Kali Linux) contain hacking tools by design, so Defender'
+                Add-Line 'flags files inside them. That is expected for a real download from the official site.'
+            }
+            $penNote = $(if ($pen.Count) { ", $($pen.Count) of them security/pen-testing" } else { '' })
+            Add-Result 'WARN' 'Disk image files' "$($imgRows.Count) ISO/disk image(s) in user folders$penNote; delete any you do not recognize (see report)"
+        } else { Add-Result 'PASS' 'Disk image files' 'None in Downloads, Desktop or Documents' }
+    } catch { Add-Result 'WARN' 'Disk image files' 'Could not complete' }
 }
 
 # ---------------------------------------------------------------- BACKUP / RECOVERY
