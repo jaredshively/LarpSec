@@ -119,6 +119,7 @@ function Step($Msg) {
 
 # ---- Helpers used by the extended checks ----
 $script:SigCache = @{}
+$script:SigError = $null
 $script:Snap = @{ Startup = @(); Tasks = @(); Services = @(); Apps = @(); Users = @(); Admins = @(); Extensions = @(); Listening = @() }
 
 # Maps each installed Store/system app folder to how its package is signed (Store, System, Developer, None)
@@ -154,7 +155,10 @@ function Get-Sig([string]$Path) {
                 if ($kind -in 'Store', 'System') { $r = [pscustomobject]@{ Status = 'Valid'; Signer = "Microsoft Store package ($kind)" } }
             }
         } else { $r = [pscustomobject]@{ Status = 'Missing'; Signer = '' } }
-    } catch { $r = [pscustomobject]@{ Status = 'Error'; Signer = '' } }
+    } catch {
+        $r = [pscustomobject]@{ Status = 'Error'; Signer = '' }
+        if (-not $script:SigError) { $script:SigError = $_.Exception.Message }   # kept for the report
+    }
     $script:SigCache[$Path] = $r
     return $r
 }
@@ -248,6 +252,7 @@ try {
     Add-Line "Last boot     : $($os.LastBootUpTime)"
     Add-Line ("Uptime        : {0} days, {1} hours" -f $up.Days, $up.Hours)
     Add-Line "Run as admin  : $isAdmin"
+    if (-not $isAdmin) { Add-Result 'FAIL' 'Run as administrator' 'Not run as administrator, so many checks could not run (signatures, restore points, Defender exclusions, saved comparisons). Run LarpScanMax again and click Yes on the Windows prompt.' }
 
     if ($up.Days -ge 14) { Add-Result 'WARN' 'Uptime' "$($up.Days) days since last restart" }
     else                 { Add-Result 'PASS' 'Uptime' "$($up.Days) days since last restart" }
@@ -555,14 +560,20 @@ try {
         else { Add-Result 'PASS' 'Defender PUA protection' 'On' }
 
         # Exclusions: malware often adds these to hide, so list them for review
-        $exP = @($pref.ExclusionPath); $exE = @($pref.ExclusionExtension); $exR = @($pref.ExclusionProcess)
-        $exCount = ($exP + $exE + $exR | Where-Object { $_ }).Count
+        # Without admin rights Windows returns "N/A: Must be an administrator to view exclusions" instead of the list
+        $exP = @($pref.ExclusionPath | Where-Object { $_ -and $_ -notlike 'N/A:*' })
+        $exE = @($pref.ExclusionExtension | Where-Object { $_ -and $_ -notlike 'N/A:*' })
+        $exR = @($pref.ExclusionProcess | Where-Object { $_ -and $_ -notlike 'N/A:*' })
+        $exHidden = [bool](@($pref.ExclusionPath) + @($pref.ExclusionExtension) + @($pref.ExclusionProcess) | Where-Object { $_ -like 'N/A:*' })
+        $exCount = ($exP + $exE + $exR).Count
         Add-Line ''
         Add-Line "Exclusions ($exCount total):"
         if ($exP.Count -and $exP[0]) { Add-Line ("  Paths      : " + ($exP -join '; ')) }
         if ($exE.Count -and $exE[0]) { Add-Line ("  Extensions : " + ($exE -join '; ')) }
         if ($exR.Count -and $exR[0]) { Add-Line ("  Processes  : " + ($exR -join '; ')) }
+        if ($exHidden) { Add-Line '  (Windows only shows exclusions to an administrator)' }
         if ($exCount -gt 0) { Add-Result 'WARN' 'Defender exclusions' "$exCount exclusion(s) set, review in report" }
+        elseif ($exHidden) { Add-Result 'WARN' 'Defender exclusions' 'Could not be read without administrator rights' }
         else { Add-Result 'PASS' 'Defender exclusions' 'None' }
     }
 
@@ -848,6 +859,7 @@ try {
     try { $selfPath = (Get-Process -Id (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId -ErrorAction Stop).Path } catch {}
     $notValid = @($rows | Where-Object { $_.Signature -ne 'Valid' -and (-not $selfPath -or $_.Path -ne $selfPath) })
     if ($selfPath -and ($rows | Where-Object { $_.Path -eq $selfPath -and $_.Signature -ne 'Valid' })) { Add-Line "(Skipped, this app: $selfPath)" }
+    if ($script:SigError) { Add-Line "Signature check error (first seen): $($script:SigError)" }
     Add-Line 'Not validly signed:'
     Add-Table ($notValid | Sort-Object UserFolder -Descending | Select-Object Program, Signature, UserFolder, Path)
     $tamper = @($rows | Where-Object { $_.Signature -eq 'HashMismatch' })
@@ -1354,6 +1366,11 @@ $header = New-Object System.Collections.ArrayList
 [void]$header.Add('This report contains system health/configuration data only.')
 [void]$header.Add('No personal files, browsing history, or passwords are collected.')
 [void]$header.Add('')
+if (-not $isAdmin) {
+    [void]$header.Add('!! NOT RUN AS ADMINISTRATOR - many checks could not run and results are incomplete.')
+    [void]$header.Add('!! Run LarpScanMax again and click Yes on the Windows administrator prompt.')
+    [void]$header.Add('')
+}
 [void]$header.Add("MALWARE SCAN: $($script:MalwareVerdict)")
 [void]$header.Add("(Based on a Microsoft Defender $scanLabel; no scan can prove a PC is 100% malware-free.)")
 [void]$header.Add('')

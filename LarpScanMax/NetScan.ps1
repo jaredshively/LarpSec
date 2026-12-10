@@ -654,7 +654,7 @@ if (-not $script:NoNetwork) {
     foreach ($d in $devices) {
         $label = $d.Name
         if (-not $label -and $d.Vendor) { $label = ('({0})' -f $d.Vendor) }
-        if ($d.Ip -eq $gw) { if ($label) { $label = $label + ' [router]' } else { $label = '[router]' } }
+        if ($d.Ip -eq $gw) { if ($label) { $label = '[router] ' + $label } else { $label = '[router]' } }
         if ($label.Length -gt 36) { $label = $label.Substring(0, 35) + '~' }
         $portText = '-'
         if ($d.Ports.Count -gt 0) { $portText = (($d.Ports | Sort-Object) -join ',') }
