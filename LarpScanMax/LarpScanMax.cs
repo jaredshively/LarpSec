@@ -141,6 +141,203 @@ namespace LarpScanMax
         }
     }
 
+    // Pink "digital rain" drawn behind the admin-needed message
+    class MatrixRain : Control
+    {
+        const string Glyphs = "0123456789ABCDEF$#%&*+=<>/\\|{}[]?!";
+        static readonly Color RainBg = Color.FromArgb(255, 242, 248);
+        Font rainFont = new Font("Consolas", 10, FontStyle.Bold);
+        Random rnd = new Random();
+        System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer();
+        int charW, lineH, cols, rows;
+        float[] head;
+        float[] speed;
+        int[] trail;
+        char[,] cells;
+
+        public MatrixRain()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
+            BackColor = RainBg;
+            Size m = TextRenderer.MeasureText("MMMMMMMMMM", rainFont, new Size(1000, 100), TextFormatFlags.NoPadding);
+            charW = Math.Max(8, m.Width / 10 + 4);
+            lineH = rainFont.Height;
+            tick.Interval = 70;
+            tick.Tick += delegate { Step(); };
+        }
+
+        protected override void OnCreateControl() { base.OnCreateControl(); Setup(); tick.Start(); }
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Setup(); }
+        protected override void Dispose(bool disposing) { if (disposing) { tick.Stop(); tick.Dispose(); rainFont.Dispose(); } base.Dispose(disposing); }
+
+        void Setup()
+        {
+            cols = Math.Max(1, Width / charW + 1);
+            rows = Math.Max(1, Height / lineH + 1);
+            head = new float[cols]; speed = new float[cols]; trail = new int[cols];
+            cells = new char[cols, rows];
+            for (int c = 0; c < cols; c++)
+            {
+                head[c] = rnd.Next(-rows, rows);
+                speed[c] = 0.35f + (float)rnd.NextDouble() * 0.6f;
+                trail[c] = 6 + rnd.Next(12);
+                for (int r = 0; r < rows; r++) { cells[c, r] = Glyphs[rnd.Next(Glyphs.Length)]; }
+            }
+        }
+
+        void Step()
+        {
+            if (head == null) { return; }
+            for (int c = 0; c < cols; c++)
+            {
+                head[c] += speed[c];
+                if (head[c] - trail[c] > rows) { head[c] = -rnd.Next(2, rows / 2 + 3); speed[c] = 0.35f + (float)rnd.NextDouble() * 0.6f; trail[c] = 6 + rnd.Next(12); }
+                if (rnd.Next(4) == 0) { cells[c, rnd.Next(rows)] = Glyphs[rnd.Next(Glyphs.Length)]; }
+            }
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(BackColor);
+            if (head == null) { return; }
+            for (int c = 0; c < cols; c++)
+            {
+                int h = (int)head[c];
+                for (int k = 0; k <= trail[c]; k++)
+                {
+                    int r = h - k;
+                    if (r < 0 || r >= rows) { continue; }
+                    // brightest at the head, fading toward the background along the trail
+                    double f = 1.0 - (double)k / (trail[c] + 1);
+                    Color col = k == 0 ? Color.FromArgb(214, 20, 120)
+                        : Color.FromArgb((int)(255 - (255 - 233) * f), (int)(242 - (242 - 30) * f), (int)(248 - (248 - 140) * f));
+                    TextRenderer.DrawText(g, cells[c, r].ToString(), rainFont, new Point(c * charW, r * lineH), col, TextFormatFlags.NoPadding);
+                }
+            }
+        }
+    }
+
+    // Shown on top of the main window when the app was started without administrator rights
+    class AdminNeededForm : Form
+    {
+        static readonly Color Accent = Color.FromArgb(233, 30, 140);
+        static readonly Color Ink = Color.FromArgb(55, 45, 60);
+        string[] startArgs;
+        Label lblNote;
+
+        public AdminNeededForm(string[] args)
+        {
+            startArgs = args;
+            Text = "LarpScanMax";
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.CenterParent;
+            ShowInTaskbar = false;
+            ClientSize = new Size(560, 330);
+            BackColor = Accent;            // shows as a 2 px pink frame around the rain
+            Padding = new Padding(2);
+            KeyPreview = true;
+            KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Escape) { Application.Exit(); } };
+
+            MatrixRain rain = new MatrixRain();
+            rain.Dock = DockStyle.Fill;
+            Controls.Add(rain);
+
+            // the message board in the middle
+            Panel board = new Panel();
+            board.Size = new Size(400, 200);
+            board.Location = new Point((ClientSize.Width - board.Width) / 2, (ClientSize.Height - board.Height) / 2);
+            board.BackColor = Color.White;
+            board.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (Pen p = new Pen(Accent, 2)) { e.Graphics.DrawRectangle(p, 1, 1, board.Width - 3, board.Height - 3); }
+            };
+            rain.Controls.Add(board);
+
+            Label title = new Label();
+            title.Text = "ADMIN ACCESS REQUIRED";
+            title.Font = new Font("Segoe UI", 14, FontStyle.Bold);
+            title.ForeColor = Accent;
+            title.TextAlign = ContentAlignment.MiddleCenter;
+            title.SetBounds(10, 14, 380, 32);
+            board.Controls.Add(title);
+
+            Label msg = new Label();
+            msg.Text = "LarpScanMax needs to run as administrator to work. Without it, Windows blocks most of the checks and the report would be wrong.";
+            msg.Font = new Font("Segoe UI", 10);
+            msg.ForeColor = Ink;
+            msg.TextAlign = ContentAlignment.MiddleCenter;
+            msg.SetBounds(20, 50, 360, 64);
+            board.Controls.Add(msg);
+
+            lblNote = new Label();
+            lblNote.Font = new Font("Segoe UI", 9);
+            lblNote.ForeColor = Accent;
+            lblNote.TextAlign = ContentAlignment.MiddleCenter;
+            lblNote.SetBounds(10, 114, 380, 20);
+            board.Controls.Add(lblNote);
+
+            Button restart = MakeButton("Restart as admin", 50);
+            restart.Click += delegate { RestartAsAdmin(); };
+            board.Controls.Add(restart);
+            Button close = MakeButton("Close", 220);
+            close.Click += delegate { Application.Exit(); };
+            board.Controls.Add(close);
+            AcceptButton = restart;
+        }
+
+        Button MakeButton(string text, int x)
+        {
+            Button b = new Button();
+            b.Text = text;
+            b.SetBounds(x, 144, 130, 34);
+            b.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+            b.FlatStyle = FlatStyle.Flat;
+            b.BackColor = Color.White;
+            b.ForeColor = Accent;
+            b.FlatAppearance.BorderColor = Accent;
+            b.FlatAppearance.BorderSize = 1;
+            return b;
+        }
+
+        void RestartAsAdmin()
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(Application.ExecutablePath);
+                List<string> quoted = new List<string>();
+                foreach (string a in startArgs) { quoted.Add("\"" + a.Replace("\"", "") + "\""); }
+                psi.Arguments = string.Join(" ", quoted.ToArray());
+                psi.UseShellExecute = true;
+                psi.Verb = "runas";            // shows the Windows administrator prompt
+                Process.Start(psi);
+                Application.Exit();
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                lblNote.Text = "The Windows prompt was cancelled. Click Yes on it to continue.";
+            }
+            catch (Exception ex)
+            {
+                lblNote.Text = "Could not restart: " + ex.Message;
+            }
+        }
+
+        public static bool IsAdmin()
+        {
+            try
+            {
+                System.Security.Principal.WindowsPrincipal pr = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent());
+                return pr.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+            }
+            catch { return true; }    // if the check itself fails, do not block the app
+        }
+    }
+
     class Job
     {
         public string Name;       // for the terminal
@@ -394,8 +591,11 @@ namespace LarpScanMax
             "sudo hwclock --systohc"
         };
 
+        string[] startArgs;
+
         public MainForm(string[] args)
         {
+            startArgs = args;
             // Switches: -FullScan (preselect the full PC scan) and -SkipDownloads
             foreach (string a in args)
             {
@@ -715,6 +915,17 @@ namespace LarpScanMax
 
         void OnShown(object sender, EventArgs e)
         {
+            // Started without administrator rights (for example from a plain PowerShell window):
+            // block the app with the admin-needed window right away
+            if (!AdminNeededForm.IsAdmin())
+            {
+                btn.Enabled = false;
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    using (AdminNeededForm f = new AdminNeededForm(startArgs)) { f.ShowDialog(this); }
+                    if (!IsDisposed) { Close(); }
+                });
+            }
             Thread t = new Thread(delegate()
             {
                 List<string[]> rows = null;
