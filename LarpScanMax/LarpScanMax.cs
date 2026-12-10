@@ -186,6 +186,9 @@ namespace LarpScanMax
         MemoryStream logoStream;
 
         RadioButton rbPc;
+        Label lblName;
+        TextBox txtName;
+        string reportName = "";
         RadioButton rbNet;
         RadioButton rbBoth;
 
@@ -565,6 +568,23 @@ namespace LarpScanMax
             btn.Click += OnButtonClick;
             Controls.Add(btn);
 
+            // The person's name goes in the report file name, so several reports are easy to tell apart
+            lblName = new Label();
+            lblName.Text = "Your name:";
+            lblName.Location = new Point(160, 617);
+            lblName.Size = new Size(90, 22);
+            lblName.Font = new Font("Segoe UI", 10);
+            lblName.ForeColor = Gray;
+            lblName.TextAlign = ContentAlignment.MiddleRight;
+            Controls.Add(lblName);
+            txtName = new TextBox();
+            txtName.Location = new Point(254, 616);
+            txtName.Size = new Size(166, 24);
+            txtName.Font = new Font("Segoe UI", 10);
+            txtName.MaxLength = 30;
+            Controls.Add(txtName);
+            AcceptButton = btn;     // Enter in the name box starts the scan
+
             timer = new System.Windows.Forms.Timer();
             timer.Interval = 200;     // about 5 terminal lines per second
             timer.Tick += OnTick;
@@ -808,6 +828,16 @@ namespace LarpScanMax
             term.AddLine(line, c);
         }
 
+        // Keeps a typed name safe to use in a file name
+        static string CleanName(string v)
+        {
+            string t = (v ?? "").Trim();
+            foreach (char c in Path.GetInvalidFileNameChars()) { t = t.Replace(c.ToString(), ""); }
+            t = t.Trim().TrimEnd('.');
+            if (t.Length > 30) { t = t.Substring(0, 30).Trim(); }
+            return t;
+        }
+
         // Returns "" for the placeholder text that motherboard makers leave in place of a real PC name
         static string OemValue(string v)
         {
@@ -862,7 +892,18 @@ namespace LarpScanMax
         // ------------------------------------------------------------ running the job
         void OnButtonClick(object sender, EventArgs e)
         {
-            if (!started) { StartScan(); }
+            if (!started)
+            {
+                reportName = CleanName(txtName.Text);
+                if (reportName.Length == 0)
+                {
+                    lblStatus.ForeColor = Accent;
+                    lblStatus.Text = "Type your name first. It goes in the report's file name.";
+                    txtName.Focus();
+                    return;
+                }
+                StartScan();
+            }
             else { Close(); }
         }
 
@@ -870,6 +911,11 @@ namespace LarpScanMax
         {
             started = true;
             btn.Text = "Cancel";
+            AcceptButton = null;
+            lblName.Visible = false;
+            txtName.Visible = false;
+            lblStatus.ForeColor = Ink;
+            lblStatus.Text = "";
             lblIntro.Visible = false;
             pnlMode.Visible = false;
             pnlType.Visible = false;
@@ -961,8 +1007,12 @@ namespace LarpScanMax
         string CombineReports()
         {
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            string path = Path.Combine(desktop, "LarpScanMax_" + Environment.MachineName + "_" +
-                DateTime.Now.ToString("yyyy-MM-dd_HHmm") + ".txt");
+            // Short name: "<name> - <scan type>.txt", for example "Sam - Quick.txt" or "Sam - Net + Full.txt"
+            string pcType = quick ? "Quick" : "Full";
+            string kind = mode == 1 ? "Net" : (mode == 0 ? pcType : "Net + " + pcType);
+            string baseName = (reportName.Length > 0 ? reportName : Environment.MachineName) + " - " + kind;
+            string path = Path.Combine(desktop, baseName + ".txt");
+            for (int n = 2; File.Exists(path); n++) { path = Path.Combine(desktop, baseName + " (" + n + ").txt"); }
 
             List<string> bodies = new List<string>();
             List<string> verdicts = new List<string>();
@@ -985,6 +1035,7 @@ namespace LarpScanMax
             string nl = "\r\n";
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             sb.Append("LARPSCANMAX v" + Program.Version + " - FULL REPORT" + nl);
+            if (reportName.Length > 0) { sb.Append("Name     : " + reportName + nl); }
             sb.Append("Computer : " + Environment.MachineName + nl);
             sb.Append("Scan time: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + nl);
             sb.Append("Scans run: " + (mode == 0 ? "PC health" : (mode == 1 ? "Home network" : "PC health + Home network")) + nl + nl);

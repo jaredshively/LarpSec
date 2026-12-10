@@ -4,6 +4,15 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [Unreleased] - planned 0.2.2
+
+### Changed
+- **Shorter report names with the person's name.** The start screen has a "Your name" box
+  (required, Enter starts the scan). The report is saved as `<name> - <scan type>.txt`, for
+  example `Sam - Quick.txt`, `Sam - Full.txt`, `Sam - Net.txt` or `Sam - Net + Quick.txt`,
+  instead of `LarpScanMax_<PC>_<date>_<time>.txt`. A second report with the same name gets
+  ` (2)` added. The name is also shown at the top of the report.
+
 ## [0.2.1] - 2026-12-09
 
 Fixes found in the first real end-to-end test (v0.1.2 full scan and v0.2.0 Both + Quick).

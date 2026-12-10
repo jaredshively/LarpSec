@@ -55,7 +55,7 @@ The build script compiles everything into one `LarpScanMax.exe` using the C# com
 | Home network | The network job only | About 5 to 10 minutes |
 | Both (default) | Network first, then the PC job | PC time plus about 10 minutes |
 
-All modes produce one file: `LarpScanMax_<PCNAME>_<date>_<time>.txt`, with the verdicts at the top.
+All modes produce one file named after the person and the scan type, for example `Sam - Quick.txt`, `Sam - Net.txt` or `Sam - Net + Full.txt`, with the verdicts at the top. The window asks for the name before the scan starts. If a file with that name already exists, ` (2)`, ` (3)` and so on is added.
 
 ## What it checks
 
