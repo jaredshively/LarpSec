@@ -29,7 +29,7 @@ param(
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 $script:Started = Get-Date
-$ScriptVersion = '0.2.2'
+$ScriptVersion = '0.2.3'
 
 if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
@@ -654,7 +654,7 @@ if (-not $script:NoNetwork) {
     foreach ($d in $devices) {
         $label = $d.Name
         if (-not $label -and $d.Vendor) { $label = ('({0})' -f $d.Vendor) }
-        if ($d.Ip -eq $gw) { if ($label) { $label = $label + ' [router]' } else { $label = '[router]' } }
+        if ($d.Ip -eq $gw) { if ($label) { $label = '[router] ' + $label } else { $label = '[router]' } }
         if ($label.Length -gt 36) { $label = $label.Substring(0, 35) + '~' }
         $portText = '-'
         if ($d.Ports.Count -gt 0) { $portText = (($d.Ports | Sort-Object) -join ',') }
