@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Version 0.2.0</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
+  <b>Version 0.2.1</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 <p align="center">
@@ -51,7 +51,7 @@ The build script compiles everything into one `LarpScanMax.exe` using the C# com
 
 | Mode | What runs | Typical time |
 |---|---|---|
-| PC health + malware | The PC job only | Quick: about 20 to 30 minutes. Full: 1 to 4 hours |
+| PC health + malware | The PC job only | Quick: about 5 to 30 minutes. Full: 1 to 4 hours |
 | Home network | The network job only | About 5 to 10 minutes |
 | Both (default) | Network first, then the PC job | PC time plus about 10 minutes |
 
@@ -170,7 +170,7 @@ A version looks like `0.2.1`: **major.minor.patch**.
 | Version | Theme | Status |
 |---------|-------|--------|
 | 0.1.x | Foundation: PC health + malware scan, home network scan, scan picker, Quick/Full option, combined report | Done |
-| 0.2 | Big quality-of-life updates | Current (0.2.0) |
+| 0.2 | Big quality-of-life updates | Current (0.2.1) |
 | 0.3 | Major visual update | Planned |
 | 0.4 | More tools and more scans | Planned |
 | 0.5 | Optimization | Planned |

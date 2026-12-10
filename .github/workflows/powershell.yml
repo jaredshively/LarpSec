@@ -42,7 +42,10 @@ jobs:
           output: results.sarif
 
       # Upload the SARIF file generated in the previous step
+      # Code scanning needs a public repository (or GitHub Advanced Security), so the upload is
+      # skipped while this repository is private. The "PSScriptAnalyzer errors" job still gates.
       - name: Upload SARIF results file
+        if: ${{ !github.event.repository.private }}
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: results.sarif

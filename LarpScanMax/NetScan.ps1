@@ -29,7 +29,7 @@ param(
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
 $script:Started = Get-Date
-$ScriptVersion = '0.2.0'
+$ScriptVersion = '0.2.1'
 
 if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
@@ -648,17 +648,17 @@ if (-not $script:NoNetwork) {
     Add-Section 'DEVICES ON THE NETWORK'
     Add-Line ('{0} other device(s) found, plus this PC ({1}).' -f $devices.Count, $myIp)
     Add-Line ''
-    Add-Line ('{0,-16} {1,-18} {2,-26} {3}' -f 'IP', 'MAC', 'Name', 'Open ports')
-    Add-Line ('{0,-16} {1,-18} {2,-26} {3}' -f '--', '---', '----', '----------')
-    Add-Line ('{0,-16} {1,-18} {2,-26} {3}' -f $myIp, $myMac, '(this PC)', '-')
+    Add-Line ('{0,-16} {1,-18} {2,-36} {3}' -f 'IP', 'MAC', 'Name', 'Open ports')
+    Add-Line ('{0,-16} {1,-18} {2,-36} {3}' -f '--', '---', '----', '----------')
+    Add-Line ('{0,-16} {1,-18} {2,-36} {3}' -f $myIp, $myMac, '(this PC)', '-')
     foreach ($d in $devices) {
         $label = $d.Name
         if (-not $label -and $d.Vendor) { $label = ('({0})' -f $d.Vendor) }
         if ($d.Ip -eq $gw) { if ($label) { $label = $label + ' [router]' } else { $label = '[router]' } }
-        if ($label.Length -gt 26) { $label = $label.Substring(0, 25) + '~' }
+        if ($label.Length -gt 36) { $label = $label.Substring(0, 35) + '~' }
         $portText = '-'
         if ($d.Ports.Count -gt 0) { $portText = (($d.Ports | Sort-Object) -join ',') }
-        Add-Line ('{0,-16} {1,-18} {2,-26} {3}' -f $d.Ip, $d.Mac, $label, $portText)
+        Add-Line ('{0,-16} {1,-18} {2,-36} {3}' -f $d.Ip, $d.Mac, $label, $portText)
     }
 
     # devices using randomized (private) MACs

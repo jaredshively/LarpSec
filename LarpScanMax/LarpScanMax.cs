@@ -17,7 +17,7 @@ namespace LarpScanMax
 {
     static class Program
     {
-        public const string Version = "0.2.0";
+        public const string Version = "0.2.1";
 
         // Show an "Are you 18 or older?" Yes/No box first. Set to false to turn it off.
         static readonly bool RequireAgeConfirm = false;
@@ -533,7 +533,7 @@ namespace LarpScanMax
             lblType.Font = new Font("Segoe UI", 10);
             lblType.ForeColor = Gray;
             pnlType.Controls.Add(lblType);
-            rbQuick = MakeRadio(pnlType, "Quick (about 20-30 min)", 290, 250);
+            rbQuick = MakeRadio(pnlType, "Quick (about 5-30 min)", 290, 250);
             rbFull = MakeRadio(pnlType, "Full (1 to 4 hours)", 560, 220);
             if (defaultFull) { rbFull.Checked = true; } else { rbQuick.Checked = true; }
             UpdateIntro();
@@ -592,7 +592,7 @@ namespace LarpScanMax
         {
             if (rbPc == null || rbNet == null || rbBoth == null || rbQuick == null || rbFull == null || pnlType == null || lblIntro == null) { return; }
             quick = rbQuick.Checked;
-            string pcTime = quick ? "20 to 30 minutes" : "1 to 4 hours";
+            string pcTime = quick ? "5 to 30 minutes" : "1 to 4 hours";
             string what;
             if (rbPc.Checked) { mode = 0; what = "Checks this PC's health and scans it for malware. It takes about " + pcTime + ". Keep the PC plugged in."; }
             else if (rbNet.Checked) { mode = 1; what = "Scans your home network: devices, open ports, Wi-Fi security and the router. About 5 to 10 minutes."; }
@@ -765,7 +765,11 @@ namespace LarpScanMax
             }
             if (cs != null)
             {
-                rows.Add(new string[] { "Host", (Convert.ToString(cs["Manufacturer"]) + " " + Convert.ToString(cs["Model"])).Trim() });
+                // Self-built PCs often keep the motherboard maker's placeholder text instead of a real name
+                string maker = OemValue(Convert.ToString(cs["Manufacturer"]));
+                string model = OemValue(Convert.ToString(cs["Model"]));
+                string host = (maker == model ? maker : (maker + " " + model)).Trim();
+                rows.Add(new string[] { "Host", host.Length > 0 ? host : "Custom-built PC" });
             }
             if (os != null)
             {
@@ -802,6 +806,18 @@ namespace LarpScanMax
         void AppendTerm(string line, Color c)
         {
             term.AddLine(line, c);
+        }
+
+        // Returns "" for the placeholder text that motherboard makers leave in place of a real PC name
+        static string OemValue(string v)
+        {
+            string t = (v ?? "").Trim();
+            string[] placeholders = { "To Be Filled By O.E.M.", "System manufacturer", "System Product Name", "Default string", "O.E.M." };
+            foreach (string p in placeholders)
+            {
+                if (string.Equals(t, p, StringComparison.OrdinalIgnoreCase)) { return ""; }
+            }
+            return t;
         }
 
         string Pick(string[] pool)
