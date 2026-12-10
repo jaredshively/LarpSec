@@ -4,7 +4,7 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
-## [Unreleased] - planned 0.2.2
+## [0.2.2] - 2026-12-09
 
 ### Changed
 - **Shorter report names with the person's name.** The start screen has a "Your name" box

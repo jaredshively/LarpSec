@@ -17,7 +17,7 @@ namespace LarpScanMax
 {
     static class Program
     {
-        public const string Version = "0.2.1";
+        public const string Version = "0.2.2";
 
         // Show an "Are you 18 or older?" Yes/No box first. Set to false to turn it off.
         static readonly bool RequireAgeConfirm = false;
