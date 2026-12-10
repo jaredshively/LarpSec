@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.1**
+**Current version: 0.2.2**
 
 ## How versions work
 
@@ -47,9 +47,13 @@ Shipped in 0.2.1 (fixes from the first end-to-end test of PC, Network and Both m
 - Store apps no longer show as unsigned, app updates (such as OneDrive) no longer look like new
   scheduled tasks, and self-built PCs show "not set by the maker" instead of placeholder text.
 
+Shipped in 0.2.2:
+
+- The start screen asks for the person's name, and the report is saved as
+  `<name> - <scan type>.txt` (for example `Sam - Quick.txt` or `Sam - Net + Full.txt`).
+
 Still open for 0.2.x:
 
-- 0.2.2: ask for the person's name and save the report as `<name> - <scan type>.txt`.
 - More maker labels for devices (send in the brands you see in your reports).
 - Other small usability fixes found while testing.
 

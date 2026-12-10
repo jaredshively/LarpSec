@@ -8,3 +8,8 @@
 # Scan reports contain details about the scanned PC and network - never commit them
 LarpScan_*.txt
 LarpScanMax_*.txt
+
+# New-style report names (0.2.2+): "<name> - Quick.txt", "<name> - Net + Full.txt"
+* - Quick*.txt
+* - Full*.txt
+* - Net*.txt

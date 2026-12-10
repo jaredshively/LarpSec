@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Version 0.2.1</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
+  <b>Version 0.2.2</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 <p align="center">
@@ -55,7 +55,7 @@ The build script compiles everything into one `LarpScanMax.exe` using the C# com
 | Home network | The network job only | About 5 to 10 minutes |
 | Both (default) | Network first, then the PC job | PC time plus about 10 minutes |
 
-All modes produce one file: `LarpScanMax_<PCNAME>_<date>_<time>.txt`, with the verdicts at the top.
+All modes produce one file named after the person and the scan type, for example `Sam - Quick.txt`, `Sam - Net.txt` or `Sam - Net + Full.txt`, with the verdicts at the top. The window asks for the name before the scan starts. If a file with that name already exists, ` (2)`, ` (3)` and so on is added.
 
 ## What it checks
 
@@ -170,7 +170,7 @@ A version looks like `0.2.1`: **major.minor.patch**.
 | Version | Theme | Status |
 |---------|-------|--------|
 | 0.1.x | Foundation: PC health + malware scan, home network scan, scan picker, Quick/Full option, combined report | Done |
-| 0.2 | Big quality-of-life updates | Current (0.2.1) |
+| 0.2 | Big quality-of-life updates | Current (0.2.2) |
 | 0.3 | Major visual update | Planned |
 | 0.4 | More tools and more scans | Planned |
 | 0.5 | Optimization | Planned |
