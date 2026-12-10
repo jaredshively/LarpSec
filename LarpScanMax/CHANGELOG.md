@@ -4,6 +4,23 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.3] - 2026-12-09
+
+Fixes from testing 0.2.2.
+
+### Fixed
+- **A scan without administrator rights looked like a PC full of problems.** Without admin
+  rights Windows blocks many checks, so every program showed a signature "Error", restore
+  points and Defender exclusions could not be read, and saved comparisons failed with
+  "access denied". The PC report now shows a banner at the top and a `FAIL Run as
+  administrator` result that says to run LarpScanMax again and click Yes on the prompt.
+- **"Defender exclusions: 3" when there were none.** Without admin rights Windows returns the
+  text "N/A: Must be an administrator to view exclusions", which was counted as exclusions.
+  That text is no longer counted; the check now says it could not be read.
+- **The router label was still cut off.** `[router]` now comes first in the Name column.
+- The signature check now writes the first error it hits into the report, to make problems
+  easier to diagnose.
+
 ## [0.2.2] - 2026-12-09
 
 ### Changed
