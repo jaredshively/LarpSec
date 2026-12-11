@@ -13,7 +13,7 @@ ready for an official release.
 
 - **Minor version (0.2.0, 0.3.0, ...)** is a planned release with a theme, listed below.
 - **Patch version (0.2.1, 0.2.2, ...)** is a bug fix between planned releases.
-- **Hotfix (0.2.9.1, ...)** is a docs or branding fix to a patch, with no change to the scans.
+- **Hotfix (0.2.9.1, ...)** is a small docs, branding or false-warning fix to a patch.
 - **1.0.0** is the official release.
 
 ## Plan
@@ -89,6 +89,7 @@ Shipped in 0.2.9:
 Shipped in 0.2.9.1:
 
 - Branding audit: the flame mascot is now the logo on both READMEs, and every version label matches.
+- No more false "new since last check" when a Microsoft Store app updates.
 
 Still open for 0.2.x:
 

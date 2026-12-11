@@ -191,8 +191,9 @@ function Get-ExePath([string]$Cmd) {
 
 # Apps such as OneDrive keep each version in its own folder (...\OneDrive\26.218.1108.0006\...), so every update
 # made the same task or startup entry look new. Version-number folders are replaced with * before comparing.
+# Store apps put the version inside the package folder name (WindowsApps\Claude_19.9903.0.0_x64__pzs...), so that part too.
 function Get-StableKey([string]$Text) {
-    return ($Text -replace '(?<=\\|/)v?\d+(\.\d+){2,}(?=\\|/)', '*' -replace '(?<=\\|/)app-\d+(\.\d+)+(?=\\|/)', 'app-*')
+    return ($Text -replace '(?<=\\|/)v?\d+(\.\d+){2,}(?=\\|/)', '*' -replace '(?<=\\|/)app-\d+(\.\d+)+(?=\\|/)', 'app-*' -replace '(\\WindowsApps\\[^\\_]+)_\d+(\.\d+)+_', '$1_*_')
 }
 
 function Test-UserPath([string]$P) {
@@ -1446,7 +1447,7 @@ $warns = @($script:Summary | Where-Object Status -eq 'WARN').Count
 $passes = @($script:Summary | Where-Object Status -eq 'PASS').Count
 
 $header = New-Object System.Collections.ArrayList
-[void]$header.Add('LARPSCAN - PC HEALTH REPORT')
+[void]$header.Add('LARPSCANMAX - PC HEALTH REPORT')
 [void]$header.Add("Computer : $env:COMPUTERNAME")
 [void]$header.Add("Run time : $(Get-Date -Format 'yyyy-MM-dd HH:mm')   (took $([int]((Get-Date) - $startTime).TotalMinutes) min)")
 [void]$header.Add("Script    : LarpScanMax PC scan $ScriptVersion   Scan type: $scanLabel   Downloads review: $(if ($SkipDownloads) { 'skipped' } else { 'included' })")

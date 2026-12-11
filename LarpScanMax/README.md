@@ -162,7 +162,7 @@ A version looks like `0.2.1`: **major.minor.patch**.
 
 - **Minor (the middle number, 0.1 to 0.2):** a themed release that adds or changes features. Each minor version has one theme, listed below.
 - **Patch (the last number, 0.1.1 to 0.1.2):** a bug fix, wording fix or small tweak inside the current theme. No new theme.
-- **Fourth number (0.2.9 to 0.2.9.1):** a hotfix to a patch, such as docs or branding, with no change to the scans.
+- **Fourth number (0.2.9 to 0.2.9.1):** a small hotfix to a patch, such as docs, branding or a false warning.
 - **Major (the first number):** stays at 0 until the official 1.0 release. Until then, LarpScanMax is a pre-release and things may change between versions.
 - The original LarpScan is versioned separately and is labelled `0.1.0-beta`.
 - Versioning follows [Semantic Versioning](https://semver.org/).
