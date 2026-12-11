@@ -4,6 +4,19 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.9.1] - 2026-12-11
+
+Branding and docs hotfix. No change to the scans.
+
+### Fixed
+- **The repo README now shows the flame mascot.** Before, the only logo there was a small face
+  in the projects table. The outlined mascot is now at the top of the page.
+- **LarpScanMax README** shows the outlined mascot in full resolution at the top, and its
+  version label said 0.2.3 (roadmap table: 0.2.7). Both now say 0.2.9.1.
+- **Version labels in reports.** `PcScan.ps1` and `NetScan.ps1` still printed 0.2.7 at the top
+  of each report, and the PC report's header still said "LarpScan". They now say LarpScanMax and
+  match the app's version.
+
 ## [0.2.9] - 2026-12-11
 
 ### Changed
