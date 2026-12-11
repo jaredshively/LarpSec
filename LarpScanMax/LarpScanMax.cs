@@ -17,7 +17,7 @@ namespace LarpScanMax
 {
     static class Program
     {
-        public const string Version = "0.2.3";
+        public const string Version = "0.2.4";
 
         // Show an "Are you 18 or older?" Yes/No box first. Set to false to turn it off.
         static readonly bool RequireAgeConfirm = false;
@@ -949,6 +949,25 @@ namespace LarpScanMax
                 AddRtf(rtb, "System info unavailable\n", Gray, false);
                 return;
             }
+            // More drives mean more rows: shrink the text until every row fits the panel,
+            // and only fall back to a scroll bar if even the smallest size is too big
+            int lines = rows.Count + 2 + (haveLogo ? 0 : 2);
+            float[] sizes = { 10f, 9f, 8.25f, 7.5f };
+            float pick = sizes[sizes.Length - 1];
+            foreach (float sz in sizes)
+            {
+                using (Font f = new Font("Consolas", sz)) { if (lines * f.Height <= rtb.ClientSize.Height) { pick = sz; break; } }
+            }
+            bool fits;
+            using (Font f = new Font("Consolas", pick)) { fits = lines * f.Height <= rtb.ClientSize.Height; }
+            rtb.ScrollBars = fits ? RichTextBoxScrollBars.None : RichTextBoxScrollBars.Vertical;
+            if (rtb.Font.Size != pick)
+            {
+                rtb.Font = new Font("Consolas", pick);
+                rtb.Clear();
+                DrawHeader();
+            }
+
             string title = Environment.UserName + "@" + Environment.MachineName;
             AddRtf(rtb, title + "\n", Accent, true);
             AddRtf(rtb, new string('-', title.Length) + "\n", Gray, false);
@@ -975,7 +994,6 @@ namespace LarpScanMax
             ManagementBaseObject os = First("SELECT * FROM Win32_OperatingSystem");
             ManagementBaseObject cs = First("SELECT * FROM Win32_ComputerSystem");
             ManagementBaseObject cpu = First("SELECT * FROM Win32_Processor");
-            ManagementBaseObject disk = First("SELECT * FROM Win32_LogicalDisk WHERE DeviceID='C:'");
 
             string gpu = "";
             using (ManagementObjectSearcher s = new ManagementObjectSearcher("SELECT * FROM Win32_VideoController"))
@@ -1023,13 +1041,40 @@ namespace LarpScanMax
                 double free = Convert.ToDouble(os["FreePhysicalMemory"]) / 1048576.0;
                 rows.Add(new string[] { "Memory", string.Format(CultureInfo.InvariantCulture, "{0:0.0} GiB / {1:0.0} GiB", total - free, total) });
             }
-            if (disk != null)
-            {
-                double size = Convert.ToDouble(disk["Size"]) / 1073741824.0;
-                double fr = Convert.ToDouble(disk["FreeSpace"]) / 1073741824.0;
-                rows.Add(new string[] { "Disk (C:)", string.Format(CultureInfo.InvariantCulture, "{0:0} GB / {1:0} GB", size - fr, size) });
-            }
+            rows.AddRange(DiskRows());
             rows.Add(new string[] { "Processes", Process.GetProcesses().Length.ToString() });
+            return rows;
+        }
+
+        // One row per storage drive: internal drives, USB drives and memory cards, and discs.
+        // Network drives are left out (a disconnected one can stall the lookup), and so are
+        // card readers and disc drives with nothing in them (they report no size).
+        static List<string[]> DiskRows()
+        {
+            List<string[]> rows = new List<string[]>();
+            List<ManagementBaseObject> disks = new List<ManagementBaseObject>();
+            using (ManagementObjectSearcher s = new ManagementObjectSearcher(
+                "SELECT DeviceID, DriveType, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType=2 OR DriveType=3 OR DriveType=5 OR DriveType=6"))
+            {
+                foreach (ManagementBaseObject o in s.Get()) { disks.Add(o); }
+            }
+            disks.Sort(delegate(ManagementBaseObject a, ManagementBaseObject b)
+            {
+                return string.Compare(Convert.ToString(a["DeviceID"]), Convert.ToString(b["DeviceID"]), StringComparison.OrdinalIgnoreCase);
+            });
+            foreach (ManagementBaseObject d in disks)
+            {
+                if (d["Size"] == null) { continue; }
+                double size = Convert.ToDouble(d["Size"]) / 1073741824.0;
+                if (size <= 0) { continue; }
+                double fr = d["FreeSpace"] == null ? 0 : Convert.ToDouble(d["FreeSpace"]) / 1073741824.0;
+                int type = Convert.ToInt32(d["DriveType"]);
+                string kind = type == 2 ? "  (removable)" : type == 5 ? "  (disc)" : type == 6 ? "  (RAM disk)" : "";
+                string fmt = size < 10 ? "{0:0.0} GB / {1:0.0} GB" : "{0:0} GB / {1:0} GB";
+                rows.Add(new string[] {
+                    "Disk (" + Convert.ToString(d["DeviceID"]) + ")",
+                    string.Format(CultureInfo.InvariantCulture, fmt, size - fr, size) + kind });
+            }
             return rows;
         }
 
