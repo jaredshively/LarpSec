@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.6**
+**Current version: 0.2.7**
 
 ## How versions work
 
@@ -71,6 +71,11 @@ Shipped in 0.2.6 (from tester reports):
 
 - Fixes for false "new since last check" warnings after an update, garbled extension
   names, duplicate/ISP DNS warnings, update age, "never" full scans and a squashed table.
+
+Shipped in 0.2.7:
+
+- The health check no longer flags LarpScanMax.exe itself when it runs from Downloads.
+- New check: anything named LarpScanMax must have the same SHA256 as the running app, or it is a WARN.
 
 Still open for 0.2.x:
 
