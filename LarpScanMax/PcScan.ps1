@@ -13,7 +13,7 @@ param([string]$OutDir, [switch]$QuickScan, [switch]$SkipDownloads, [switch]$Offl
 $FullScan = -not $QuickScan
 
 $ErrorActionPreference = 'SilentlyContinue'
-$ScriptVersion = '0.2.4 (part of LarpScanMax)'
+$ScriptVersion = '0.2.5 (part of LarpScanMax)'
 $startTime = Get-Date
 
 # --- Where to save (resolve the real user's Desktop BEFORE elevating) ---
