@@ -4,6 +4,29 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.5] - 2026-12-11
+
+### Fixed
+- **The system info panel showed the wrong screen size with display scaling on.** A
+  2560x1440 monitor at 125% scaling showed as `2048x1152`. The panel now reads each
+  monitor's real resolution from Windows, whatever the scaling.
+
+### Changed
+- **Each monitor gets its own line with its name and refresh rate**, for example
+  `Display  DELL S2721DGF  2560x1440 @ 165 Hz`. With more than one monitor they are
+  numbered, the main monitor comes first and is marked `(main)`.
+
+## [0.2.4] - 2026-12-11
+
+Requested by a tester.
+
+### Changed
+- **The system info panel shows every storage drive, not just C:.** Each internal drive,
+  USB drive or memory card, and disc gets its own `Disk (X:)` line with used and total
+  space; removable drives and discs are marked. Empty card readers and empty disc drives
+  are skipped, and so are network drives. When there are many drives the panel text gets a
+  little smaller so everything still fits.
+
 ## [0.2.3] - 2026-12-09
 
 Fixes from testing 0.2.2.

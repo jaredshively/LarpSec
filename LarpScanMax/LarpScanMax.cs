@@ -17,7 +17,7 @@ namespace LarpScanMax
 {
     static class Program
     {
-        public const string Version = "0.2.3";
+        public const string Version = "0.2.5";
 
         // Show an "Are you 18 or older?" Yes/No box first. Set to false to turn it off.
         static readonly bool RequireAgeConfirm = false;
@@ -949,6 +949,25 @@ namespace LarpScanMax
                 AddRtf(rtb, "System info unavailable\n", Gray, false);
                 return;
             }
+            // More drives mean more rows: shrink the text until every row fits the panel,
+            // and only fall back to a scroll bar if even the smallest size is too big
+            int lines = rows.Count + 2 + (haveLogo ? 0 : 2);
+            float[] sizes = { 10f, 9f, 8.25f, 7.5f };
+            float pick = sizes[sizes.Length - 1];
+            foreach (float sz in sizes)
+            {
+                using (Font f = new Font("Consolas", sz)) { if (lines * f.Height <= rtb.ClientSize.Height) { pick = sz; break; } }
+            }
+            bool fits;
+            using (Font f = new Font("Consolas", pick)) { fits = lines * f.Height <= rtb.ClientSize.Height; }
+            rtb.ScrollBars = fits ? RichTextBoxScrollBars.None : RichTextBoxScrollBars.Vertical;
+            if (rtb.Font.Size != pick)
+            {
+                rtb.Font = new Font("Consolas", pick);
+                rtb.Clear();
+                DrawHeader();
+            }
+
             string title = Environment.UserName + "@" + Environment.MachineName;
             AddRtf(rtb, title + "\n", Accent, true);
             AddRtf(rtb, new string('-', title.Length) + "\n", Gray, false);
@@ -975,7 +994,6 @@ namespace LarpScanMax
             ManagementBaseObject os = First("SELECT * FROM Win32_OperatingSystem");
             ManagementBaseObject cs = First("SELECT * FROM Win32_ComputerSystem");
             ManagementBaseObject cpu = First("SELECT * FROM Win32_Processor");
-            ManagementBaseObject disk = First("SELECT * FROM Win32_LogicalDisk WHERE DeviceID='C:'");
 
             string gpu = "";
             using (ManagementObjectSearcher s = new ManagementObjectSearcher("SELECT * FROM Win32_VideoController"))
@@ -1010,8 +1028,7 @@ namespace LarpScanMax
                 rows.Add(new string[] { "Uptime", string.Format("{0}d {1}h {2}m", up.Days, up.Hours, up.Minutes) });
             }
             rows.Add(new string[] { "Runtime", ".NET " + Environment.Version.ToString() });
-            Rectangle scr = Screen.PrimaryScreen.Bounds;
-            rows.Add(new string[] { "Display", scr.Width + "x" + scr.Height });
+            rows.AddRange(DisplayInfo.Rows());
             if (cpu != null)
             {
                 rows.Add(new string[] { "CPU", Convert.ToString(cpu["Name"]).Trim() + " (" + Convert.ToString(cpu["NumberOfLogicalProcessors"]) + " threads)" });
@@ -1023,13 +1040,40 @@ namespace LarpScanMax
                 double free = Convert.ToDouble(os["FreePhysicalMemory"]) / 1048576.0;
                 rows.Add(new string[] { "Memory", string.Format(CultureInfo.InvariantCulture, "{0:0.0} GiB / {1:0.0} GiB", total - free, total) });
             }
-            if (disk != null)
-            {
-                double size = Convert.ToDouble(disk["Size"]) / 1073741824.0;
-                double fr = Convert.ToDouble(disk["FreeSpace"]) / 1073741824.0;
-                rows.Add(new string[] { "Disk (C:)", string.Format(CultureInfo.InvariantCulture, "{0:0} GB / {1:0} GB", size - fr, size) });
-            }
+            rows.AddRange(DiskRows());
             rows.Add(new string[] { "Processes", Process.GetProcesses().Length.ToString() });
+            return rows;
+        }
+
+        // One row per storage drive: internal drives, USB drives and memory cards, and discs.
+        // Network drives are left out (a disconnected one can stall the lookup), and so are
+        // card readers and disc drives with nothing in them (they report no size).
+        static List<string[]> DiskRows()
+        {
+            List<string[]> rows = new List<string[]>();
+            List<ManagementBaseObject> disks = new List<ManagementBaseObject>();
+            using (ManagementObjectSearcher s = new ManagementObjectSearcher(
+                "SELECT DeviceID, DriveType, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType=2 OR DriveType=3 OR DriveType=5 OR DriveType=6"))
+            {
+                foreach (ManagementBaseObject o in s.Get()) { disks.Add(o); }
+            }
+            disks.Sort(delegate(ManagementBaseObject a, ManagementBaseObject b)
+            {
+                return string.Compare(Convert.ToString(a["DeviceID"]), Convert.ToString(b["DeviceID"]), StringComparison.OrdinalIgnoreCase);
+            });
+            foreach (ManagementBaseObject d in disks)
+            {
+                if (d["Size"] == null) { continue; }
+                double size = Convert.ToDouble(d["Size"]) / 1073741824.0;
+                if (size <= 0) { continue; }
+                double fr = d["FreeSpace"] == null ? 0 : Convert.ToDouble(d["FreeSpace"]) / 1073741824.0;
+                int type = Convert.ToInt32(d["DriveType"]);
+                string kind = type == 2 ? "  (removable)" : type == 5 ? "  (disc)" : type == 6 ? "  (RAM disk)" : "";
+                string fmt = size < 10 ? "{0:0.0} GB / {1:0.0} GB" : "{0:0} GB / {1:0} GB";
+                rows.Add(new string[] {
+                    "Disk (" + Convert.ToString(d["DeviceID"]) + ")",
+                    string.Format(CultureInfo.InvariantCulture, fmt, size - fr, size) + kind });
+            }
             return rows;
         }
 
@@ -1404,6 +1448,181 @@ namespace LarpScanMax
                 }
             }
             catch { }
+        }
+    }
+
+    // Reads each monitor's real resolution, refresh rate and name straight from Windows.
+    // Screen.Bounds is not used for this: the app is not DPI-aware, so with display scaling
+    // on (say 125%) Windows hands it a scaled-down size, e.g. 2048x1152 for a 2560x1440 screen.
+    // The display configuration API reports the true pixel size no matter the scaling.
+    static class DisplayInfo
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        struct LUID { public uint Low; public int High; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct PathSourceInfo { public LUID AdapterId; public uint Id; public uint ModeInfoIdx; public uint StatusFlags; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct PathTargetInfo
+        {
+            public LUID AdapterId; public uint Id; public uint ModeInfoIdx; public uint OutputTechnology;
+            public uint Rotation; public uint Scaling; public uint RefreshNum; public uint RefreshDen;
+            public uint ScanLineOrdering; public int TargetAvailable; public uint StatusFlags;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct PathInfo { public PathSourceInfo Source; public PathTargetInfo Target; public uint Flags; }
+
+        // DISPLAYCONFIG_MODE_INFO is 64 bytes; for a source mode the union holds
+        // width, height, pixel format, then the top-left position on the desktop.
+        [StructLayout(LayoutKind.Explicit, Size = 64)]
+        struct ModeInfo
+        {
+            [FieldOffset(0)] public uint InfoType;
+            [FieldOffset(4)] public uint Id;
+            [FieldOffset(8)] public LUID AdapterId;
+            [FieldOffset(16)] public uint Width;
+            [FieldOffset(20)] public uint Height;
+            [FieldOffset(24)] public uint PixelFormat;
+            [FieldOffset(28)] public int X;
+            [FieldOffset(32)] public int Y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct InfoHeader { public uint Type; public uint Size; public LUID AdapterId; public uint Id; }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct TargetDeviceName
+        {
+            public InfoHeader Header;
+            public uint Flags;
+            public uint OutputTechnology;
+            public ushort EdidManufactureId;
+            public ushort EdidProductCodeId;
+            public uint ConnectorInstance;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string FriendlyName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DevicePath;
+        }
+
+        const uint QDC_ONLY_ACTIVE_PATHS = 2;
+        const uint MODE_SOURCE = 1;
+        const uint GET_TARGET_NAME = 2;
+        const uint TECH_INTERNAL = 0x80000000;
+        const uint TECH_DISPLAYPORT_EMBEDDED = 11;
+        const uint TECH_UDI_EMBEDDED = 13;
+
+        [DllImport("user32.dll")]
+        static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPaths, out uint numModes);
+
+        [DllImport("user32.dll")]
+        static extern int QueryDisplayConfig(uint flags, ref uint numPaths, [Out] PathInfo[] paths,
+            ref uint numModes, [Out] ModeInfo[] modes, IntPtr topologyId);
+
+        [DllImport("user32.dll")]
+        static extern int DisplayConfigGetDeviceInfo(ref TargetDeviceName request);
+
+        class Mon { public string Name; public uint W; public uint H; public int Hz; public int X; public int Y; }
+
+        public static List<string[]> Rows()
+        {
+            List<string[]> rows = new List<string[]>();
+            List<Mon> mons = null;
+            try { mons = Query(); } catch { mons = null; }
+
+            if (mons == null || mons.Count == 0)
+            {
+                // Fallback: the old way (may show a scaled size when display scaling is on)
+                Rectangle scr = Screen.PrimaryScreen.Bounds;
+                rows.Add(new string[] { "Display", scr.Width + "x" + scr.Height });
+                return rows;
+            }
+
+            // Main monitor (the one at the top-left of the desktop) first, then left to right
+            mons.Sort(delegate(Mon a, Mon b)
+            {
+                bool pa = a.X == 0 && a.Y == 0, pb = b.X == 0 && b.Y == 0;
+                if (pa != pb) { return pa ? -1 : 1; }
+                return a.X != b.X ? a.X.CompareTo(b.X) : a.Y.CompareTo(b.Y);
+            });
+
+            for (int i = 0; i < mons.Count; i++)
+            {
+                Mon m = mons[i];
+                string label = mons.Count == 1 ? "Display" : "Display " + (i + 1);
+                string val = m.Name + "  " + m.W + "x" + m.H + (m.Hz > 0 ? " @ " + m.Hz + " Hz" : "");
+                if (mons.Count > 1 && i == 0 && m.X == 0 && m.Y == 0) { val += "  (main)"; }
+                rows.Add(new string[] { label, val });
+            }
+            return rows;
+        }
+
+        static List<Mon> Query()
+        {
+            uint np, nm;
+            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out np, out nm) != 0) { return null; }
+            PathInfo[] paths = new PathInfo[np];
+            ModeInfo[] modes = new ModeInfo[nm];
+            if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ref np, paths, ref nm, modes, IntPtr.Zero) != 0) { return null; }
+
+            List<Mon> list = new List<Mon>();
+            for (int i = 0; i < np; i++)
+            {
+                PathInfo p = paths[i];
+                uint mi = p.Source.ModeInfoIdx;
+                if (mi >= nm || modes[mi].InfoType != MODE_SOURCE) { continue; }
+
+                Mon m = new Mon();
+                m.W = modes[mi].Width;
+                m.H = modes[mi].Height;
+                m.X = modes[mi].X;
+                m.Y = modes[mi].Y;
+                if (p.Target.RefreshDen != 0)
+                {
+                    m.Hz = (int)Math.Round((double)p.Target.RefreshNum / p.Target.RefreshDen);
+                }
+                m.Name = TargetName(p.Target);
+                list.Add(m);
+            }
+            return list;
+        }
+
+        static string TargetName(PathTargetInfo t)
+        {
+            TargetDeviceName req = new TargetDeviceName();
+            req.Header.Type = GET_TARGET_NAME;
+            req.Header.Size = (uint)Marshal.SizeOf(typeof(TargetDeviceName));
+            req.Header.AdapterId = t.AdapterId;
+            req.Header.Id = t.Id;
+            string name = "";
+            uint tech = t.OutputTechnology;
+            if (DisplayConfigGetDeviceInfo(ref req) == 0)
+            {
+                name = (req.FriendlyName ?? "").Trim();
+                tech = req.OutputTechnology;
+                if (name.Length == 0 && req.EdidManufactureId != 0)
+                {
+                    name = EdidMaker(req.EdidManufactureId) + " monitor";
+                }
+            }
+            if (name.Length == 0)
+            {
+                bool builtIn = tech == TECH_INTERNAL || tech == TECH_DISPLAYPORT_EMBEDDED || tech == TECH_UDI_EMBEDDED;
+                name = builtIn ? "Built-in screen" : "Monitor";
+            }
+            return name;
+        }
+
+        // The EDID maker code is three letters packed into 5 bits each, stored big-endian
+        static string EdidMaker(ushort raw)
+        {
+            int v = ((raw & 0xFF) << 8) | (raw >> 8);
+            char a = (char)('A' - 1 + ((v >> 10) & 0x1F));
+            char b = (char)('A' - 1 + ((v >> 5) & 0x1F));
+            char c = (char)('A' - 1 + (v & 0x1F));
+            string s = new string(new char[] { a, b, c });
+            foreach (char ch in s) { if (ch < 'A' || ch > 'Z') { return "Unknown"; } }
+            return s;
         }
     }
 }

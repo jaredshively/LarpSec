@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.3**
+**Current version: 0.2.5**
 
 ## How versions work
 
@@ -56,6 +56,16 @@ Shipped in 0.2.3:
 
 - A clear warning when a scan is not run as administrator, and fixes for the Defender
   exclusions count and the router label.
+
+Shipped in 0.2.4:
+
+- The system info panel lists every storage drive (internal, USB, memory cards, discs)
+  instead of only C:.
+
+Shipped in 0.2.5:
+
+- The system info panel shows each monitor's real resolution (not the scaled one), its
+  refresh rate and its name.
 
 Still open for 0.2.x:
 
