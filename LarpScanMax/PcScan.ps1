@@ -477,7 +477,12 @@ try {
     $selfIds = @($PID)
     if ($script:SelfPid) { $selfIds += $script:SelfPid }
     $procs = @(Get-Process | Where-Object { $_.Path -and $_.Path -match $bad -and $selfIds -notcontains $_.Id } | Select-Object Name, Id, Path)
-    if ($script:SelfPath -and $script:SelfPath -match $bad) { Add-Line "(Skipped, this app: $($script:SelfPath))" }
+    if ($script:SelfPath -and $script:SelfPath -match $bad) {
+        # Skipped by process ID only: any other process or file named LarpScanMax.exe is still checked.
+        # The hash lets the reader compare it with the one published for the real app.
+        $selfHash = try { (Get-FileHash -LiteralPath $script:SelfPath -Algorithm SHA256 -ErrorAction Stop).Hash } catch { 'unknown' }
+        Add-Line "(Skipped, this app only: process $($script:SelfPid), $($script:SelfPath), SHA256 $selfHash)"
+    }
     $starts = @(Get-CimInstance Win32_StartupCommand | Where-Object { $_.Command -match $bad } | Select-Object Name, Command)
     $tasks = @(Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' } | ForEach-Object {
         foreach ($a in $_.Actions) { if ($a.Execute -and $a.Execute -match $bad) { [pscustomobject]@{ Task = $_.TaskName; Runs = $a.Execute } } }

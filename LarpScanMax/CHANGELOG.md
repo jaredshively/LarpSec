@@ -9,7 +9,9 @@ LarpScanMax is pre-1.0: it is still being tested and things may change.
 ### Fixed
 - **LarpScanMax flagged itself as a suspicious indicator** when it was run straight from the
   Downloads folder (a tester's PC got a WARN for `LarpScanMax.exe`). The health check now
-  skips the app that started it and notes `(Skipped, this app: ...)` instead.
+  skips only the running process that started the scan (matched by its process ID, never by
+  name), and the report shows that process's path and SHA256 hash so it can be checked against
+  the published hash. Any other process or file called `LarpScanMax.exe` is still flagged.
 
 ## [0.2.6] - 2026-12-11
 
