@@ -4,6 +4,23 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.8] - 2026-12-11
+
+### Changed
+- **New look: the flame mascot.** LarpScanMax has new artwork (a pink and black flame mascot
+  with terminal windows). It is the exe's file icon, the window and taskbar icon, the picture
+  at the top left of the window, and it sits next to the title on the "admin access required"
+  popup. This is the brand base for the 0.3 redesign.
+- **The icon is sharp at every size.** `icon.ico` holds 16 to 256 px. Up to 64 px it shows a
+  close-up of the mascot's face, because the full scene turns to noise that small; 128 and 256 px
+  show the full scene. The window and taskbar now use the icon file itself instead of the
+  blurry 32 px copy Windows pulled out of the exe.
+
+### Added
+- `brand/` folder: the original art (`source-art.png`), a clean transparent master
+  (`larpscanmax-master.png`), the face tile (`larpscanmax-face.png`) and `make_icons.py`,
+  which rebuilds `icon.png` and `icon.ico` from the art (needs Python and Pillow).
+
 ## [0.2.7] - 2026-12-11
 
 ### Fixed

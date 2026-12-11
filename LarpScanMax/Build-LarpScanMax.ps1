@@ -11,7 +11,7 @@
       success.gif         OPTIONAL: shown when the scan finishes
       *.gif (any other)   OPTIONAL: cycled at random every 20 seconds during the scan
       icon.png            OPTIONAL: picture shown top-left in the window (logo.png also works)
-      icon.ico            OPTIONAL: app icon, used if present
+      icon.ico            OPTIONAL: app icon (exe file + window + taskbar), used if present
       Build-LarpScanMax.ps1  this file
 
     Run it:  right-click > Run with PowerShell   (or:  powershell -ExecutionPolicy Bypass -File .\Build-LarpScanMax.ps1)
@@ -71,7 +71,11 @@ if ($scanCount -eq 0) { Write-Host 'No scan GIFs found: the scan screen will kee
 if (Test-Path (Join-Path $dir 'icon.png')) { $cscArgs += '/resource:icon.png,icon.png'; Write-Host 'Including icon.png (picture in the window)' }
 elseif (Test-Path (Join-Path $dir 'logo.png')) { $cscArgs += '/resource:logo.png,logo.png'; Write-Host 'Including logo.png (picture in the window)' }
 else { Write-Host 'No icon.png found: the window will show a plain title instead.' }
-if (Test-Path (Join-Path $dir 'icon.ico')) { $cscArgs += '/win32icon:icon.ico'; Write-Host 'Including icon.ico' }
+if (Test-Path (Join-Path $dir 'icon.ico')) {
+    # /win32icon = the exe's file icon; /resource = the same icon for the window title bar and taskbar
+    $cscArgs += '/win32icon:icon.ico', '/resource:icon.ico,icon.ico'
+    Write-Host 'Including icon.ico (exe, window and taskbar icon)'
+}
 $cscArgs += 'LarpScanMax.cs'
 
 Write-Host 'Building LarpScanMax.exe ...'

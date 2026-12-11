@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.7**
+**Current version: 0.2.8**
 
 ## How versions work
 
@@ -76,6 +76,10 @@ Shipped in 0.2.7:
 
 - The health check no longer flags LarpScanMax.exe itself when it runs from Downloads.
 - New check: anything named LarpScanMax must have the same SHA256 as the running app, or it is a WARN.
+
+Shipped in 0.2.8:
+
+- New flame mascot artwork as the app's icon, window picture and admin popup art (brand base for 0.3).
 
 Still open for 0.2.x:
 

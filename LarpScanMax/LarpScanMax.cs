@@ -17,7 +17,21 @@ namespace LarpScanMax
 {
     static class Program
     {
-        public const string Version = "0.2.7";
+        public const string Version = "0.2.8";
+
+        // The app icon (icon.ico, embedded by Build-LarpScanMax.ps1). Null if the build had none.
+        public static Icon AppIcon(int size)
+        {
+            try
+            {
+                using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.ico"))
+                {
+                    if (s == null) { return null; }
+                    return size > 0 ? new Icon(s, size, size) : new Icon(s);
+                }
+            }
+            catch { return null; }
+        }
 
         // Show an "Are you 18 or older?" Yes/No box first. Set to false to turn it off.
         static readonly bool RequireAgeConfirm = false;
@@ -234,6 +248,8 @@ namespace LarpScanMax
         {
             startArgs = args;
             Text = "LarpScanMax";
+            Icon ai = Program.AppIcon(0);
+            if (ai != null) { Icon = ai; }
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
@@ -258,12 +274,26 @@ namespace LarpScanMax
             };
             rain.Controls.Add(board);
 
+            // the flame mascot's face, left of the title
+            Icon face = Program.AppIcon(48);
+            int titleX = 10;
+            if (face != null)
+            {
+                PictureBox picFace = new PictureBox();
+                picFace.SetBounds(30, 8, 40, 40);
+                picFace.SizeMode = PictureBoxSizeMode.Zoom;
+                picFace.BackColor = Color.White;
+                picFace.Image = face.ToBitmap();
+                board.Controls.Add(picFace);
+                titleX = 74;
+            }
+
             Label title = new Label();
             title.Text = "ADMIN ACCESS REQUIRED";
             title.Font = new Font("Segoe UI", 14, FontStyle.Bold);
             title.ForeColor = Accent;
-            title.TextAlign = ContentAlignment.MiddleCenter;
-            title.SetBounds(10, 14, 380, 32);
+            title.TextAlign = face != null ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleCenter;
+            title.SetBounds(titleX, 12, 390 - titleX, 36);
             board.Controls.Add(title);
 
             Label msg = new Label();
@@ -611,7 +641,9 @@ namespace LarpScanMax
             MaximizeBox = false;
             ClientSize = new Size(1000, 650);
             BackColor = Bg;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            Icon ai = Program.AppIcon(0);
+            if (ai != null) { Icon = ai; }
+            else { try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { } }
 
             // ---- top row, left: your icon / logo picture ----
             try
