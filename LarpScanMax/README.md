@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icon.png" alt="LarpScanMax logo" width="180">
+  <img src="brand/larpscanmax-sticker.png" alt="LarpScanMax flame mascot" width="220">
 </p>
 
 <h1 align="center">LarpScanMax</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Version 0.2.3</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
+  <b>Version 0.2.9.1</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 <p align="center">
@@ -162,6 +162,7 @@ A version looks like `0.2.1`: **major.minor.patch**.
 
 - **Minor (the middle number, 0.1 to 0.2):** a themed release that adds or changes features. Each minor version has one theme, listed below.
 - **Patch (the last number, 0.1.1 to 0.1.2):** a bug fix, wording fix or small tweak inside the current theme. No new theme.
+- **Fourth number (0.2.9 to 0.2.9.1):** a small hotfix to a patch, such as docs, branding or a false warning.
 - **Major (the first number):** stays at 0 until the official 1.0 release. Until then, LarpScanMax is a pre-release and things may change between versions.
 - The original LarpScan is versioned separately and is labelled `0.1.0-beta`.
 - Versioning follows [Semantic Versioning](https://semver.org/).
@@ -171,7 +172,7 @@ A version looks like `0.2.1`: **major.minor.patch**.
 | Version | Theme | Status |
 |---------|-------|--------|
 | 0.1.x | Foundation: PC health + malware scan, home network scan, scan picker, Quick/Full option, combined report | Done |
-| 0.2 | Big quality-of-life updates | Current (0.2.7) |
+| 0.2 | Big quality-of-life updates | Current (0.2.9.1) |
 | 0.3 | Major visual update | Planned |
 | 0.4 | More tools and more scans | Planned |
 | 0.5 | Optimization | Planned |

@@ -1,10 +1,10 @@
 <#
-    LarpScan.ps1  (the "job")
+    PcScan.ps1  (the PC "job" inside LarpScanMax)
     Runs the full health check and malware scan and saves a text report to the Desktop.
     Collects health/config data only: no files, browsing history, or passwords.
     Works on Windows PowerShell 5.1 and PowerShell 7.
 
-    Normally this script is started by LarpScan.exe, which shows the window and progress bar
+    Normally this script is started by LarpScanMax.exe, which shows the window and progress bar
     and passes -ProgressFile so the window can follow along. You can also run it by itself
     in a console. Switches: -QuickScan  -SkipDownloads  -OfflineScan  -OutDir <folder>
 #>
@@ -13,7 +13,7 @@ param([string]$OutDir, [switch]$QuickScan, [switch]$SkipDownloads, [switch]$Offl
 $FullScan = -not $QuickScan
 
 $ErrorActionPreference = 'SilentlyContinue'
-$ScriptVersion = '0.2.7 (part of LarpScanMax)'
+$ScriptVersion = '0.2.9.1 (part of LarpScanMax)'
 $startTime = Get-Date
 
 # --- Where to save (resolve the real user's Desktop BEFORE elevating) ---
@@ -191,8 +191,9 @@ function Get-ExePath([string]$Cmd) {
 
 # Apps such as OneDrive keep each version in its own folder (...\OneDrive\26.218.1108.0006\...), so every update
 # made the same task or startup entry look new. Version-number folders are replaced with * before comparing.
+# Store apps put the version inside the package folder name (WindowsApps\Claude_19.9903.0.0_x64__pzs...), so that part too.
 function Get-StableKey([string]$Text) {
-    return ($Text -replace '(?<=\\|/)v?\d+(\.\d+){2,}(?=\\|/)', '*' -replace '(?<=\\|/)app-\d+(\.\d+)+(?=\\|/)', 'app-*')
+    return ($Text -replace '(?<=\\|/)v?\d+(\.\d+){2,}(?=\\|/)', '*' -replace '(?<=\\|/)app-\d+(\.\d+)+(?=\\|/)', 'app-*' -replace '(\\WindowsApps\\[^\\_]+)_\d+(\.\d+)+_', '$1_*_')
 }
 
 function Test-UserPath([string]$P) {
@@ -1446,10 +1447,10 @@ $warns = @($script:Summary | Where-Object Status -eq 'WARN').Count
 $passes = @($script:Summary | Where-Object Status -eq 'PASS').Count
 
 $header = New-Object System.Collections.ArrayList
-[void]$header.Add('LARPSCAN - PC HEALTH REPORT')
+[void]$header.Add('LARPSCANMAX - PC HEALTH REPORT')
 [void]$header.Add("Computer : $env:COMPUTERNAME")
 [void]$header.Add("Run time : $(Get-Date -Format 'yyyy-MM-dd HH:mm')   (took $([int]((Get-Date) - $startTime).TotalMinutes) min)")
-[void]$header.Add("Script    : LarpScan $ScriptVersion   Scan type: $scanLabel   Downloads review: $(if ($SkipDownloads) { 'skipped' } else { 'included' })")
+[void]$header.Add("Script    : LarpScanMax PC scan $ScriptVersion   Scan type: $scanLabel   Downloads review: $(if ($SkipDownloads) { 'skipped' } else { 'included' })")
 [void]$header.Add('This report contains system health/configuration data only.')
 [void]$header.Add('No personal files, browsing history, or passwords are collected.')
 [void]$header.Add('')
