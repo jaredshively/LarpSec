@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.8**
+**Current version: 0.2.9**
 
 ## How versions work
 
@@ -80,6 +80,10 @@ Shipped in 0.2.7:
 Shipped in 0.2.8:
 
 - New flame mascot artwork as the app's icon, window picture and admin popup art (brand base for 0.3).
+
+Shipped in 0.2.9:
+
+- The logo gets a thin outline in the flame's own pink so it reads on light, dark and colored themes.
 
 Still open for 0.2.x:
 

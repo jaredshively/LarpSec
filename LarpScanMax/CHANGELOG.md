@@ -4,6 +4,18 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.9] - 2026-12-11
+
+### Changed
+- **The logo works on any background.** The mascot art now has a thin sticker-style outline
+  in the flame's own pink, so its dark linework no longer disappears on dark or mid-tone themes. It still has
+  a fully transparent background (no box behind it). The small icon sizes get a rim in the same pink
+  so the dark face tile stays visible on a dark taskbar. Ready for whatever theme 0.3 brings.
+
+### Added
+- `brand/larpscanmax-sticker.png`: the outlined master. `brand/larpscanmax-master.png` (no
+  outline) is still there for light-only uses.
+
 ## [0.2.8] - 2026-12-11
 
 ### Changed
