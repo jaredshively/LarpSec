@@ -119,7 +119,7 @@ Notes:
 - **GIF size:** wide GIFs around 720 x 240 px (3:1) fit best. Other shapes keep their aspect ratio and leave empty space.
 - **Naming:** the build packs every `.gif` in the folder into the exe. The names `sleepy.gif` and `success.gif` are special; everything else joins the scan cycle. `surprised.gif` doubles as the error image if you include one.
 - **Colors:** the theme is fixed in code (white background, pink accent `233, 30, 140`). Change `Accent` and `TermGreen` in `LarpScanMax.cs` to re-color the app.
-- **Picture:** use a transparent or white-background PNG, since the window is white.
+- **Picture:** use a transparent PNG. The built-in logo has a light outline, so it reads on light and dark themes alike.
 - **Size:** large GIFs make a large exe, because they are packed inside it.
 - **Brand art:** `icon.png` and `icon.ico` are built from `brand/source-art.png` by `brand/make_icons.py`. To change the art, replace `source-art.png` (transparent PNG) and run `python brand/make_icons.py`.
 
