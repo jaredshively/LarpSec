@@ -19,6 +19,22 @@ jobs:
 
       # Uses the same build script and the same built-in csc that people run by hand,
       # under Windows PowerShell 5.1, so CI catches anything that would break their build.
+      # LarpScanMax.exe runs the scan scripts with the built-in Windows PowerShell 5.1
+      # (System32\WindowsPowerShell\v1.0\powershell.exe), not PowerShell 7. Parse them with
+      # the 5.1 parser so PowerShell 7-only syntax (??, ?:, &&, ...) fails here, not on a tester's PC.
+      - name: Check scan scripts parse in Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          Write-Host "PowerShell $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition))"
+          $bad = 0
+          foreach ($f in 'PcScan.ps1', 'NetScan.ps1') {
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path ".\LarpScanMax\$f").Path, [ref]$null, [ref]$errs)
+            foreach ($e in $errs) { Write-Host "::error file=LarpScanMax/$f,line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
+            Write-Host "$f : $(@($errs).Count) parse error(s)"
+          }
+          if ($bad) { throw "$bad parse error(s) under Windows PowerShell 5.1" }
+
       - name: Build with Build-LarpScanMax.ps1
         shell: powershell
         run: .\LarpScanMax\Build-LarpScanMax.ps1

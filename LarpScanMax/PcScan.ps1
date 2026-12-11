@@ -29,7 +29,7 @@ try {
 # SHA256 of the running app. Anything else named LarpScanMax is compared against this, never trusted by name.
 $script:SelfHash = $null
 if ($script:SelfPath -and [IO.Path]::GetFileName($script:SelfPath) -match '^LarpScanMax') {
-    try { $script:SelfHash = (Get-FileHash -LiteralPath $script:SelfPath -Algorithm SHA256 -ErrorAction Stop).Hash } catch { }
+    try { $script:SelfHash = (Get-FileHash -LiteralPath $script:SelfPath -Algorithm SHA256 -ErrorAction Stop).Hash } catch { $script:SelfHash = $null }
 }
 
 # --- Self-elevate (one Windows "Yes" prompt is unavoidable) ---
