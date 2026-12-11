@@ -12,9 +12,9 @@ A collection of security and system-health tools.
     <th align="left">Description</th>
   </tr>
   <tr>
-    <td><img src="LarpScanMax/icon.png" alt="LarpScanMax logo" width="56"></td>
+    <td><img src="LarpScanMax/brand/larpscanmax-face.png" alt="LarpScanMax logo" width="56"></td>
     <td><a href="LarpScanMax/">LarpScanMax</a></td>
-    <td>0.2.7</td>
+    <td>0.2.8</td>
     <td>A single-file Windows program that checks a PC and the home network it is on, with a scan-type picker and a white and pink look</td>
   </tr>
 </table>

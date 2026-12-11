@@ -45,7 +45,7 @@ jobs:
           $exe = Get-Item .\LarpScanMax\LarpScanMax.exe -ErrorAction Stop
           $info = [System.Reflection.AssemblyName]::GetAssemblyName($exe.FullName)
           $names = [System.Reflection.Assembly]::LoadFile($exe.FullName).GetManifestResourceNames()
-          foreach ($r in 'PcScan.ps1', 'NetScan.ps1', 'icon.png') {
+          foreach ($r in 'PcScan.ps1', 'NetScan.ps1', 'icon.png', 'icon.ico') {
             if ($names -notcontains $r) { throw "LarpScanMax.exe is missing the embedded resource $r" }
           }
           $version = Select-String -Path .\LarpScanMax\LarpScanMax.cs -Pattern 'public const string Version = "([^"]+)"' |

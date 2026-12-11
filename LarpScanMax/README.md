@@ -100,7 +100,7 @@ Nothing needs to be installed. The build uses `csc.exe` from the .NET Framework 
 Get-ChildItem .\* | Unblock-File
 ```
 
-An optional `icon.ico` in the folder is used as the exe's icon.
+`icon.ico` in the folder is used as the exe's file icon and the window and taskbar icon.
 
 ## Adding your own artwork
 
@@ -112,7 +112,7 @@ The animations are not part of this repository. Place your own next to the code 
 | `sleepy.gif` | On the screen where the scan type is chosen | 555 x 180 px (wide, 3:1) |
 | `success.gif` | From 95% until the scan finishes | Same box |
 | any other `.gif` | Cycled at random every 20 seconds while the scan runs (`surprised.gif` is also shown if the scan fails) | Same box |
-| `icon.ico` | The exe's file icon | Windows picks the size |
+| `icon.ico` | The exe's file icon, the window and taskbar icon, and the face on the admin popup | 16 to 256 px; Windows picks the size |
 
 Notes:
 
@@ -121,6 +121,7 @@ Notes:
 - **Colors:** the theme is fixed in code (white background, pink accent `233, 30, 140`). Change `Accent` and `TermGreen` in `LarpScanMax.cs` to re-color the app.
 - **Picture:** use a transparent or white-background PNG, since the window is white.
 - **Size:** large GIFs make a large exe, because they are packed inside it.
+- **Brand art:** `icon.png` and `icon.ico` are built from `brand/source-art.png` by `brand/make_icons.py`. To change the art, replace `source-art.png` (transparent PNG) and run `python brand/make_icons.py`.
 
 ## Running
 
