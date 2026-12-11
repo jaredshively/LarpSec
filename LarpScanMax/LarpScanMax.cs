@@ -13,11 +13,22 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
+// File properties that Windows shows on hover and in Properties > Details. All version numbers come
+// from Program.Version, so bumping that one line updates the exe's version too (no more 0.0.0.0).
+[assembly: AssemblyTitle("LarpScanMax")]
+[assembly: AssemblyDescription("LarpScanMax - PC health and home network scanner")]
+[assembly: AssemblyProduct("LarpScanMax")]
+[assembly: AssemblyCompany("Jared Shively")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Jared Shively. MIT License.")]
+[assembly: AssemblyVersion(LarpScanMax.Program.Version)]
+[assembly: AssemblyFileVersion(LarpScanMax.Program.Version)]
+[assembly: AssemblyInformationalVersion(LarpScanMax.Program.Version)]
+
 namespace LarpScanMax
 {
     static class Program
     {
-        public const string Version = "0.2.9.2";
+        public const string Version = "0.2.9.3";
 
         // The app icon (icon.ico, embedded by Build-LarpScanMax.ps1). Null if the build had none.
         public static Icon AppIcon(int size)

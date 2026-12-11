@@ -50,6 +50,9 @@ jobs:
           }
           $version = Select-String -Path .\LarpScanMax\LarpScanMax.cs -Pattern 'public const string Version = "([^"]+)"' |
             ForEach-Object { $_.Matches[0].Groups[1].Value }
+          # The file version Windows shows on hover must match Program.Version (it used to be 0.0.0.0)
+          $fv = $exe.VersionInfo.FileVersion
+          if ($fv -ne $version) { throw "LarpScanMax.exe file version is '$fv' but Program.Version is '$version'" }
           Write-Host ("Built {0} ({1:N1} MB), version {2}, resources: {3}" -f $info.Name, ($exe.Length / 1MB), $version, ($names -join ', '))
           "LARPSCANMAX_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
