@@ -4,6 +4,14 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.9.3] - 2026-12-11
+
+### Fixed
+- **The exe showed version 0.0.0.0** when you hovered over it or opened Properties > Details.
+  It now shows the real version, product name, description, company and copyright. All the
+  version numbers come from the one `Version` line in LarpScanMax.cs, so they can't drift, and
+  CI fails if the built exe's file version doesn't match it.
+
 ## [0.2.9.2] - 2026-12-11
 
 False-warning hotfix from a 0.2.9 test report.

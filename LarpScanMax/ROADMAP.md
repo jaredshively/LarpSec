@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.9.2**
+**Current version: 0.2.9.3**
 
 ## How versions work
 
@@ -94,6 +94,10 @@ Shipped in 0.2.9.1:
 Shipped in 0.2.9.2:
 
 - Firefox's built-in add-ons (such as New Tab) are no longer listed or flagged as extensions.
+
+Shipped in 0.2.9.3:
+
+- The exe shows its real version (not 0.0.0.0) on hover and in Properties > Details.
 
 Still open for 0.2.x:
 
