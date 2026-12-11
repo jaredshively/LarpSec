@@ -4,6 +4,15 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.9.2] - 2026-12-11
+
+False-warning hotfix from a 0.2.9 test report.
+
+### Fixed
+- **Firefox's own New Tab page was listed as a browser extension**, and showed as "new since last
+  check" the first time Firefox was installed. Firefox's built-in and Mozilla system add-ons
+  (`isBuiltin`, `isSystem`, or an `@mozilla.org`/`@mozilla.com` id) are now skipped.
+
 ## [0.2.9.1] - 2026-12-11
 
 Branding and docs hotfix, plus one false-warning fix found in a test report.

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Version 0.2.9.1</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
+  <b>Version 0.2.9.2</b> (pre-1.0) &middot; <a href="CHANGELOG.md">Changelog</a> &middot; <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 <p align="center">
@@ -172,7 +172,7 @@ A version looks like `0.2.1`: **major.minor.patch**.
 | Version | Theme | Status |
 |---------|-------|--------|
 | 0.1.x | Foundation: PC health + malware scan, home network scan, scan picker, Quick/Full option, combined report | Done |
-| 0.2 | Big quality-of-life updates | Current (0.2.9.1) |
+| 0.2 | Big quality-of-life updates | Current (0.2.9.2) |
 | 0.3 | Major visual update | Planned |
 | 0.4 | More tools and more scans | Planned |
 | 0.5 | Optimization | Planned |

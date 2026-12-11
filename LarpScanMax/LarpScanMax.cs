@@ -17,7 +17,7 @@ namespace LarpScanMax
 {
     static class Program
     {
-        public const string Version = "0.2.9.1";
+        public const string Version = "0.2.9.2";
 
         // The app icon (icon.ico, embedded by Build-LarpScanMax.ps1). Null if the build had none.
         public static Icon AppIcon(int size)

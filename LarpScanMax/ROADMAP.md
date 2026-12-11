@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.9.1**
+**Current version: 0.2.9.2**
 
 ## How versions work
 
@@ -90,6 +90,10 @@ Shipped in 0.2.9.1:
 
 - Branding audit: the flame mascot is now the logo on both READMEs, and every version label matches.
 - No more false "new since last check" when a Microsoft Store app updates.
+
+Shipped in 0.2.9.2:
+
+- Firefox's built-in add-ons (such as New Tab) are no longer listed or flagged as extensions.
 
 Still open for 0.2.x:
 

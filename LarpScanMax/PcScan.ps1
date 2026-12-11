@@ -13,7 +13,7 @@ param([string]$OutDir, [switch]$QuickScan, [switch]$SkipDownloads, [switch]$Offl
 $FullScan = -not $QuickScan
 
 $ErrorActionPreference = 'SilentlyContinue'
-$ScriptVersion = '0.2.9.1 (part of LarpScanMax)'
+$ScriptVersion = '0.2.9.2 (part of LarpScanMax)'
 $startTime = Get-Date
 
 # --- Where to save (resolve the real user's Desktop BEFORE elevating) ---
@@ -1031,7 +1031,7 @@ try {
         foreach ($fx in (Get-ChildItem (Join-Path $u.FullName 'AppData\Roaming\Mozilla\Firefox\Profiles\*\extensions.json') -ErrorAction SilentlyContinue)) {
             try {
                 $j = Get-Content $fx.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-                foreach ($ad in @($j.addons | Where-Object { $_.type -eq 'extension' -and $_.location -eq 'app-profile' -and $_.active })) {
+                foreach ($ad in @($j.addons | Where-Object { $_.type -eq 'extension' -and $_.location -eq 'app-profile' -and $_.active -and -not $_.isBuiltin -and -not $_.isSystem -and [string]$_.id -notmatch '@mozilla\.(org|com)$' })) {
                     $extRows += [pscustomobject]@{ User = $u.Name; Browser = 'Firefox'; Name = [string]$ad.defaultLocale.name; Id = [string]$ad.id; Version = [string]$ad.version; Risk = (@($ad.userPermissions.permissions) -join ', ') }
                     $script:Snap.Extensions += "Firefox|$($ad.id)"
                 }
