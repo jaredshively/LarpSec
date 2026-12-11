@@ -26,6 +26,11 @@ try {
     $script:SelfPid  = [int](Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop).ParentProcessId
     $script:SelfPath = (Get-Process -Id $script:SelfPid -ErrorAction Stop).Path
 } catch { $script:SelfPid = $null; $script:SelfPath = $null }
+# SHA256 of the running app. Anything else named LarpScanMax is compared against this, never trusted by name.
+$script:SelfHash = $null
+if ($script:SelfPath -and [IO.Path]::GetFileName($script:SelfPath) -match '^LarpScanMax') {
+    try { $script:SelfHash = (Get-FileHash -LiteralPath $script:SelfPath -Algorithm SHA256 -ErrorAction Stop).Hash } catch { }
+}
 
 # --- Self-elevate (one Windows "Yes" prompt is unavoidable) ---
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -476,12 +481,51 @@ try {
     # LarpScanMax.exe (the parent of this script) is often run straight from Downloads; do not flag it
     $selfIds = @($PID)
     if ($script:SelfPid) { $selfIds += $script:SelfPid }
-    $procs = @(Get-Process | Where-Object { $_.Path -and $_.Path -match $bad -and $selfIds -notcontains $_.Id } | Select-Object Name, Id, Path)
-    if ($script:SelfPath -and $script:SelfPath -match $bad) {
-        # Skipped by process ID only: any other process or file named LarpScanMax.exe is still checked.
-        # The hash lets the reader compare it with the one published for the real app.
-        $selfHash = try { (Get-FileHash -LiteralPath $script:SelfPath -Algorithm SHA256 -ErrorAction Stop).Hash } catch { 'unknown' }
-        Add-Line "(Skipped, this app only: process $($script:SelfPid), $($script:SelfPath), SHA256 $selfHash)"
+    # Another LarpScanMax process is only skipped when its file hash matches the running app
+    $hashCache = @{}
+    $sameAsSelf = {
+        param([string]$Path)
+        if (-not $script:SelfHash -or -not $Path) { return $false }
+        if (-not $hashCache.ContainsKey($Path)) {
+            $hashCache[$Path] = try { (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash } catch { $null }
+        }
+        return ($hashCache[$Path] -eq $script:SelfHash)
+    }
+    $procs = @(Get-Process | Where-Object { $_.Path -and $_.Path -match $bad -and $selfIds -notcontains $_.Id -and -not (& $sameAsSelf $_.Path) } | Select-Object Name, Id, Path)
+    if ($script:SelfPath) {
+        Add-Line "This app: process $($script:SelfPid), $($script:SelfPath)"
+        Add-Line "  SHA256 $(if ($script:SelfHash) { $script:SelfHash } else { 'unknown' })  (compare with the hash published for LarpScanMax)"
+    }
+
+    # Anything else named LarpScanMax (running, or as a file in the usual user folders) must have the
+    # same SHA256 as the app that is running. A different hash is an old copy or something posing as it.
+    $lsmOdd = @()
+    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^LarpScanMax' -and $_.Id -ne $script:SelfPid })) {
+        if (-not $p.Path) { $lsmOdd += [pscustomobject]@{ Kind = 'Running'; Path = "(process $($p.Id), path hidden)"; SHA256 = 'unknown' }; continue }
+        if (-not (& $sameAsSelf $p.Path)) { $lsmOdd += [pscustomobject]@{ Kind = 'Running'; Path = $p.Path; SHA256 = $hashCache[$p.Path] } }
+    }
+    $lsmRoots = @()
+    foreach ($u in @(Get-ChildItem 'C:\Users' -Directory -Force -ErrorAction SilentlyContinue)) {
+        foreach ($sub in 'Downloads', 'Desktop', 'Documents', 'OneDrive', 'AppData\Local\Temp') { $lsmRoots += (Join-Path $u.FullName $sub) }
+    }
+    $lsmFiles = @(foreach ($r in $lsmRoots) {
+        if (Test-Path -LiteralPath $r) { Get-ChildItem -LiteralPath $r -Recurse -Depth 4 -File -Filter 'LarpScanMax*.exe' -Force -ErrorAction SilentlyContinue }
+    })
+    $lsmSame = 0
+    foreach ($f in @($lsmFiles | Sort-Object FullName -Unique)) {
+        if ($script:SelfPath -and $f.FullName -eq $script:SelfPath) { continue }
+        if (& $sameAsSelf $f.FullName) { $lsmSame++ } else { $lsmOdd += [pscustomobject]@{ Kind = 'File'; Path = $f.FullName; SHA256 = $hashCache[$f.FullName] } }
+    }
+    if ($script:SelfHash) {
+        Add-Line "Other copies named LarpScanMax with the same hash: $lsmSame"
+        Add-Line "Named LarpScanMax but a DIFFERENT hash          : $($lsmOdd.Count)"
+        if ($lsmOdd.Count) {
+            Add-Table $lsmOdd 300
+            Add-Result 'WARN' 'LarpScanMax copies' "$($lsmOdd.Count) file(s)/program(s) named LarpScanMax do not match the app you ran (an old version, or something posing as it; listed in report)"
+        } else { Add-Result 'PASS' 'LarpScanMax copies' 'Every file and program named LarpScanMax matches the app you ran' }
+    } elseif ($lsmOdd.Count) {
+        Add-Line 'Files/programs named LarpScanMax (not compared: this scan was not started from LarpScanMax.exe):'
+        Add-Table $lsmOdd 300
     }
     $starts = @(Get-CimInstance Win32_StartupCommand | Where-Object { $_.Command -match $bad } | Select-Object Name, Command)
     $tasks = @(Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' } | ForEach-Object {

@@ -75,6 +75,7 @@ Shipped in 0.2.6 (from tester reports):
 Shipped in 0.2.7:
 
 - The health check no longer flags LarpScanMax.exe itself when it runs from Downloads.
+- New check: anything named LarpScanMax must have the same SHA256 as the running app, or it is a WARN.
 
 Still open for 0.2.x:
 

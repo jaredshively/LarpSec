@@ -13,6 +13,12 @@ LarpScanMax is pre-1.0: it is still being tested and things may change.
   name), and the report shows that process's path and SHA256 hash so it can be checked against
   the published hash. Any other process or file called `LarpScanMax.exe` is still flagged.
 
+### Added
+- **LarpScanMax copies check (every health check).** Every running program and every file named
+  `LarpScanMax*.exe` in each user's Downloads, Desktop, Documents, OneDrive and Temp folders is
+  compared by SHA256 with the app that is running. Same hash = a copy of this app. A different
+  hash is a WARN: an old version, or something using the name to hide. A name alone is never trusted.
+
 ## [0.2.6] - 2026-12-11
 
 From the first tester reports (two PCs running 0.2.3).
