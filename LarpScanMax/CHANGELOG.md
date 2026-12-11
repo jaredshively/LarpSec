@@ -4,6 +4,13 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.7] - 2026-12-11
+
+### Fixed
+- **LarpScanMax flagged itself as a suspicious indicator** when it was run straight from the
+  Downloads folder (a tester's PC got a WARN for `LarpScanMax.exe`). The health check now
+  skips the app that started it and notes `(Skipped, this app: ...)` instead.
+
 ## [0.2.6] - 2026-12-11
 
 From the first tester reports (two PCs running 0.2.3).

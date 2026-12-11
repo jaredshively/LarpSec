@@ -13,12 +13,19 @@ param([string]$OutDir, [switch]$QuickScan, [switch]$SkipDownloads, [switch]$Offl
 $FullScan = -not $QuickScan
 
 $ErrorActionPreference = 'SilentlyContinue'
-$ScriptVersion = '0.2.6 (part of LarpScanMax)'
+$ScriptVersion = '0.2.7 (part of LarpScanMax)'
 $startTime = Get-Date
 
 # --- Where to save (resolve the real user's Desktop BEFORE elevating) ---
 if (-not $OutDir) { $OutDir = [Environment]::GetFolderPath('Desktop') }
 if (-not (Test-Path $OutDir)) { $OutDir = $env:TEMP }
+
+# --- The app that started this script (LarpScanMax.exe), so checks can skip it ---
+$script:SelfPid = $null; $script:SelfPath = $null
+try {
+    $script:SelfPid  = [int](Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop).ParentProcessId
+    $script:SelfPath = (Get-Process -Id $script:SelfPid -ErrorAction Stop).Path
+} catch { $script:SelfPid = $null; $script:SelfPath = $null }
 
 # --- Self-elevate (one Windows "Yes" prompt is unavoidable) ---
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -466,7 +473,11 @@ Add-Line ''
 Add-Line 'Suspicious-location indicators (programs running or starting from Temp/Downloads/Public):'
 try {
     $bad = '\\Temp\\|\\Downloads\\|\\Users\\Public\\|\\AppData\\Local\\Temp\\'
-    $procs = @(Get-Process | Where-Object { $_.Path -and $_.Path -match $bad } | Select-Object Name, Id, Path)
+    # LarpScanMax.exe (the parent of this script) is often run straight from Downloads; do not flag it
+    $selfIds = @($PID)
+    if ($script:SelfPid) { $selfIds += $script:SelfPid }
+    $procs = @(Get-Process | Where-Object { $_.Path -and $_.Path -match $bad -and $selfIds -notcontains $_.Id } | Select-Object Name, Id, Path)
+    if ($script:SelfPath -and $script:SelfPath -match $bad) { Add-Line "(Skipped, this app: $($script:SelfPath))" }
     $starts = @(Get-CimInstance Win32_StartupCommand | Where-Object { $_.Command -match $bad } | Select-Object Name, Command)
     $tasks = @(Get-ScheduledTask | Where-Object { $_.State -ne 'Disabled' } | ForEach-Object {
         foreach ($a in $_.Actions) { if ($a.Execute -and $a.Execute -match $bad) { [pscustomobject]@{ Task = $_.TaskName; Runs = $a.Execute } } }
@@ -861,8 +872,7 @@ try {
     $rows = @($rows)
     Add-Line "Distinct programs checked: $($rows.Count)"
     # This app is not code-signed yet, so leave out the program that started this scan
-    $selfPath = $null
-    try { $selfPath = (Get-Process -Id (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProcessId -ErrorAction Stop).Path } catch {}
+    $selfPath = $script:SelfPath
     $notValid = @($rows | Where-Object { $_.Signature -ne 'Valid' -and (-not $selfPath -or $_.Path -ne $selfPath) })
     if ($selfPath -and ($rows | Where-Object { $_.Path -eq $selfPath -and $_.Signature -ne 'Valid' })) { Add-Line "(Skipped, this app: $selfPath)" }
     if ($script:SigError) { Add-Line "Signature check error (first seen): $($script:SigError)" }
