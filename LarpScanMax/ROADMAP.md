@@ -4,7 +4,7 @@ This is the plan for where LarpScanMax is heading. It is a guide, not a promise:
 shows something needs attention sooner, it moves up. Every change that ships is listed in the
 [changelog](CHANGELOG.md).
 
-**Current version: 0.2.5**
+**Current version: 0.2.6**
 
 ## How versions work
 
@@ -66,6 +66,11 @@ Shipped in 0.2.5:
 
 - The system info panel shows each monitor's real resolution (not the scaled one), its
   refresh rate and its name.
+
+Shipped in 0.2.6 (from tester reports):
+
+- Fixes for false "new since last check" warnings after an update, garbled extension
+  names, duplicate/ISP DNS warnings, update age, "never" full scans and a squashed table.
 
 Still open for 0.2.x:
 

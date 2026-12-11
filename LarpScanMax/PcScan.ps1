@@ -13,7 +13,7 @@ param([string]$OutDir, [switch]$QuickScan, [switch]$SkipDownloads, [switch]$Offl
 $FullScan = -not $QuickScan
 
 $ErrorActionPreference = 'SilentlyContinue'
-$ScriptVersion = '0.2.5 (part of LarpScanMax)'
+$ScriptVersion = '0.2.6 (part of LarpScanMax)'
 $startTime = Get-Date
 
 # --- Where to save (resolve the real user's Desktop BEFORE elevating) ---
@@ -48,8 +48,8 @@ function Add-Section($Title) {
     [void]$script:Body.Add(('=' * 70))
 }
 function Add-Line($Text)  { [void]$script:Body.Add([string]$Text) }
-function Add-Table($Obj)  {
-    $txt = ($Obj | Format-Table -AutoSize -Wrap | Out-String -Width 220).TrimEnd()
+function Add-Table($Obj, [int]$Width = 220)  {
+    $txt = ($Obj | Format-Table -AutoSize -Wrap | Out-String -Width $Width).TrimEnd()
     if ($txt) { [void]$script:Body.Add($txt) } else { [void]$script:Body.Add('(none)') }
 }
 # ---- Progress reporting for the loading window ----
@@ -323,7 +323,10 @@ try {
     $hf = Get-HotFix | Where-Object InstalledOn | Sort-Object InstalledOn -Descending
     if ($hf) {
         $last = $hf[0].InstalledOn
-        $age  = [int]((Get-Date) - $last).TotalDays
+        # InstalledOn is a date with no time and Windows sometimes stamps it in UTC, so it can be
+        # tomorrow's date in the evening. Count whole calendar days (no rounding) and never go below 0.
+        if ($last.Date -gt (Get-Date).Date) { $last = (Get-Date).Date }
+        $age  = [int][math]::Floor(((Get-Date).Date - $last.Date).TotalDays)
         Add-Line "Last update installed: $($last.ToString('yyyy-MM-dd')) ($age days ago)"
         Add-Line 'Recent updates:'
         Add-Table ($hf | Select-Object -First 8 HotFixID, Description, InstalledOn)
@@ -515,7 +518,9 @@ try {
         Add-Line "Engine version              : $($mp.AMEngineVersion)"
         Add-Line "Platform version            : $($mp.AMProductVersion)"
         Add-Line "Last quick scan             : $($mp.QuickScanEndTime)  (age $($mp.QuickScanAge) days)"
-        Add-Line "Last full scan              : $($mp.FullScanEndTime)  (age $($mp.FullScanAge) days)"
+        # Defender reports "never" as age 4294967295 (UInt32 max) with an empty date
+        if ($null -eq $mp.FullScanAge -or [uint32]$mp.FullScanAge -ge 100000) { Add-Line 'Last full scan              : never' }
+        else { Add-Line "Last full scan              : $($mp.FullScanEndTime)  (age $($mp.FullScanAge) days)" }
 
         if (-not $mp.AMServiceEnabled -or -not $mp.AntivirusEnabled) { Add-Result 'FAIL' 'Defender enabled' 'Defender is turned off' }
         else { Add-Result 'PASS' 'Defender enabled' "Running ($($mp.AMRunningMode))" }
@@ -788,7 +793,8 @@ try {
             $script:Snap.Tasks += "$($t.TaskPath)$($t.TaskName)|$(Get-StableKey ([string]$a.Execute))"
         }
     }
-    Add-Table ($taskRows | Select-Object Task, State, Runs, Signature, SuspiciousArgs, UserFolder)
+    # Long task names (OneDrive SIDs, Google GUIDs) plus paths overflow 220 columns and squeeze the last column to one letter
+    Add-Table ($taskRows | Select-Object Task, State, Runs, Signature, SuspiciousArgs, UserFolder) 400
     $taskSus = @($taskRows | Where-Object { $_.SuspiciousArgs -or ($_.Signature -ne 'Valid' -and $_.UserFolder) })
     if ($taskSus.Count) {
         Add-Line 'Tasks worth a closer look:'
@@ -805,7 +811,7 @@ try {
         $exe = Get-ExePath $s.PathName
         $sg  = Get-Sig $exe
         $svcRows += [pscustomobject]@{ Name = $s.Name; Display = $s.DisplayName; StartMode = $s.StartMode; State = $s.State; Path = $exe; Signature = $sg.Status; Signer = $sg.Signer; UserFolder = (Test-UserPath $exe) }
-        $script:Snap.Services += "$($s.Name)|$exe"
+        $script:Snap.Services += "$($s.Name)|$(Get-StableKey ([string]$exe))"
     }
     Add-Table ($svcRows | Select-Object Name, StartMode, State, Signature, Signer, Path)
     $svcTamper = @($svcRows | Where-Object { $_.Signature -eq 'HashMismatch' })
@@ -934,7 +940,7 @@ try {
                     if (-not $verDir) { continue }
                     $mf = Join-Path $verDir.FullName 'manifest.json'
                     if (-not (Test-Path $mf)) { continue }
-                    try { $m = Get-Content $mf -Raw -ErrorAction Stop | ConvertFrom-Json } catch { continue }
+                    try { $m = Get-Content $mf -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json } catch { continue }
                     $name = [string]$m.name
                     if ($name -like '__MSG_*') {
                         $key = $name.Substring(6).TrimEnd('_')
@@ -942,7 +948,7 @@ try {
                             if (-not $loc) { continue }
                             $mp = Join-Path $verDir.FullName "_locales\$loc\messages.json"
                             if (Test-Path $mp) {
-                                try { $msgs = Get-Content $mp -Raw | ConvertFrom-Json; if ($msgs.$key.message) { $name = [string]$msgs.$key.message; break } } catch {}
+                                try { $msgs = Get-Content $mp -Raw -Encoding UTF8 | ConvertFrom-Json; if ($msgs.$key.message) { $name = [string]$msgs.$key.message; break } } catch {}
                             }
                         }
                     }
@@ -964,7 +970,7 @@ try {
         # Firefox
         foreach ($fx in (Get-ChildItem (Join-Path $u.FullName 'AppData\Roaming\Mozilla\Firefox\Profiles\*\extensions.json') -ErrorAction SilentlyContinue)) {
             try {
-                $j = Get-Content $fx.FullName -Raw | ConvertFrom-Json
+                $j = Get-Content $fx.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
                 foreach ($ad in @($j.addons | Where-Object { $_.type -eq 'extension' -and $_.location -eq 'app-profile' -and $_.active })) {
                     $extRows += [pscustomobject]@{ User = $u.Name; Browser = 'Firefox'; Name = [string]$ad.defaultLocale.name; Id = [string]$ad.id; Version = [string]$ad.version; Risk = (@($ad.userPermissions.permissions) -join ', ') }
                     $script:Snap.Extensions += "Firefox|$($ad.id)"
@@ -1100,13 +1106,27 @@ Add-Section 'NETWORK RED FLAGS'
 try {
     # DNS servers
     $knownDns = '8.8.8.8', '8.8.4.4', '1.1.1.1', '1.0.0.1', '9.9.9.9', '149.112.112.112', '208.67.222.222', '208.67.220.220', '75.75.75.75', '75.75.76.76'
-    $dnsRows = @(Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object { $_.ServerAddresses } | ForEach-Object {
+    # Only adapters that are connected: a disconnected Wi-Fi adapter keeps its old DNS servers and listed them twice
+    $upIdx = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object Status -eq 'Up' | ForEach-Object ifIndex)
+    $dnsRows = @(Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object { $_.ServerAddresses -and ($upIdx.Count -eq 0 -or $upIdx -contains $_.InterfaceIndex) } | ForEach-Object {
         foreach ($s in $_.ServerAddresses) { [pscustomobject]@{ Adapter = $_.InterfaceAlias; DNS = $s; Known = ((Test-PrivateIP $s) -or ($knownDns -contains $s)) } }
     })
     Add-Line 'DNS servers:'
     Add-Table $dnsRows
     $oddDns = @($dnsRows | Where-Object { -not $_.Known -and $_.Adapter -notmatch 'Loopback|vEthernet' })
-    if ($oddDns.Count) { Add-Result 'WARN' 'DNS servers' "Unfamiliar DNS server(s): $(($oddDns | ForEach-Object DNS) -join ', ') (possible hijack, or an ISP's DNS)" } else { Add-Result 'PASS' 'DNS servers' 'Private or well-known public DNS' }
+    $oddList = @($oddDns | ForEach-Object DNS | Select-Object -Unique)
+    if ($oddList.Count) {
+        # Most unfamiliar DNS servers are just the ISP's. Same test as the network scan: if a made-up
+        # name fails to resolve, nothing is redirecting lookups, so this is a note rather than a warning.
+        $nxHijack = $true
+        try {
+            $bogus = ('larpscanmax-{0}.com' -f ([guid]::NewGuid().ToString('N').Substring(0, 12)))
+            $r2 = Resolve-DnsName -Name $bogus -Type A -DnsOnly -ErrorAction Stop
+            $nxHijack = [bool]($r2 | Where-Object { $_.Type -eq 'A' })
+        } catch { $nxHijack = $false }
+        if ($nxHijack) { Add-Result 'WARN' 'DNS servers' "Unfamiliar DNS server(s): $($oddList -join ', ') and made-up website names resolve (possible hijack, or an ISP that redirects typos)" }
+        else           { Add-Result 'PASS' 'DNS servers' "$($oddList -join ', ') - not a well-known public DNS, most likely your ISP's; no DNS hijacking seen" }
+    } else { Add-Result 'PASS' 'DNS servers' 'Private or well-known public DNS' }
 
     # Proxy
     $ie = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
@@ -1324,6 +1344,14 @@ try {
         foreach ($k in ($labels.Keys | Sort-Object)) {
             $old = @($prev.Data.$k | Where-Object { $_ })
             $new = @($current[$k])
+            # Baselines saved by older versions kept version-number folders and random high ports.
+            # Bring them into today's format so an app update does not make old items look new.
+            if ($k -in 'Startup', 'Tasks', 'Services') { $old = @($old | ForEach-Object { Get-StableKey ([string]$_) } | Sort-Object -Unique) }
+            if ($k -eq 'Listening') {
+                $old = @($old | ForEach-Object {
+                    if ($_ -match '^(.+)\|(\d+)$' -and [int]$Matches[2] -ge 49152 -and $new -contains "$($Matches[1])|dynamic") { "$($Matches[1])|dynamic" } else { $_ }
+                } | Sort-Object -Unique)
+            }
             $added   = @($new | Where-Object { $old -notcontains $_ })
             $removed = @($old | Where-Object { $new -notcontains $_ })
             Add-Line ''

@@ -4,6 +4,29 @@ All notable changes to LarpScanMax are listed here, newest first.
 Versions follow [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 LarpScanMax is pre-1.0: it is still being tested and things may change.
 
+## [0.2.6] - 2026-12-11
+
+From the first tester reports (two PCs running 0.2.3).
+
+### Fixed
+- **False "New since last check" warnings after updating LarpScanMax.** Baselines saved by
+  older versions kept version-number folders and random high ports, so the same scheduled
+  task, startup entry or Windows listener looked both new and removed. Old baselines are now
+  converted to the current format before comparing. Services now ignore version folders too,
+  so a Chrome or Edge update no longer makes its service look new.
+- **Garbled browser extension names** such as `AdBlock â€” block ads` or `McAfeeÂ®`.
+  Extension files are now read as UTF-8.
+- **DNS servers listed twice and flagged as a warning.** A disconnected Wi-Fi adapter's old
+  DNS servers were counted, and any ISP DNS that is not on the known list was a WARN. Only
+  connected adapters are checked now, each server is listed once, and an unfamiliar DNS server
+  is only a WARN if made-up website names resolve (the same hijack test the network scan uses).
+- **"Last update 1 days ago" for an update installed the same day.** The age is now counted in
+  whole calendar days, and an update Windows dates as tomorrow counts as today.
+- **"Last full scan: (age 4294967295 days)"** when Defender has never run a full scan. It now
+  says `never`.
+- **Scheduled tasks table squashed** so its last column printed one letter per line when task
+  names were long.
+
 ## [0.2.5] - 2026-12-11
 
 ### Fixed
