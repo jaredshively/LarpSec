@@ -25,7 +25,8 @@ ready for an official release.
 | 0.4 | More tools and scans | New checks and new scan types |
 | 0.5 | Optimization | Faster scans and lower resource use |
 | 0.6 | Custom requests | Features requested by users and friends |
-| 0.7 to 0.9 | Open slots | Changes that testing shows are needed |
+| 0.7 to 0.8 | Open slots | Changes that testing shows are needed |
+| 0.9 | Open slot | Changes that testing shows are needed, including the self-flag fix below |
 | 1.0 | Official release | Tested on several real PCs and networks, polished, and tagged as the first stable version |
 
 ## 0.2 (quality of life)
@@ -77,12 +78,20 @@ Still open for 0.2.x:
 - More maker labels for devices (send in the brands you see in your reports).
 - Other small usability fixes found while testing.
 
+## 0.9
+
+Planned:
+
+- LarpScanMax no longer flags itself as a "Suspicious indicator" when the exe is run from the
+  Downloads folder (found in the first tester reports; left for later on purpose).
+
 ## Ideas for later
 
 These are not scheduled yet. They are here so they are not forgotten.
 
 - Extra scan types and checks (0.4).
 - Speed and resource tuning for long scans (0.5).
+- Converting everything to Rust.
 
 ## Suggest something
 
